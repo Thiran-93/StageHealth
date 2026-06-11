@@ -1,0 +1,27 @@
+{
+  "name": "glaukos-stage-api-health-framework",
+  "version": "1.0.0",
+  "description": "Glaukos SCRAII Stage API Health Scanner (stage.scraii.com) — Playwright + TypeScript",
+  "scripts": {
+    "test":        "playwright test --headed",
+    "test:ci":     "playwright test --headless",
+    "test:all":    "playwright test tests/allModules.spec.ts --headed",
+    "test:ops":    "playwright test tests/operations.spec.ts --headed",
+    "test:inv":    "playwright test tests/inventory.spec.ts --headed",
+    "test:dq":     "playwright test tests/dataQuality.spec.ts --headed",
+    "test:frm":    "playwright test tests/frm.spec.ts --headed",
+    "report":      "playwright show-report",
+    "install:browsers": "playwright install chromium",
+    "dashboard": "node -e \"require('child_process').exec(process.platform==='win32'?'start \\\"\\\" chrome scraii_dashboard.html':process.platform==='darwin'?'open -a \\\"Google Chrome\\\" scraii_dashboard.html':'google-chrome scraii_dashboard.html')\"",
+    "export:guide": "node scripts/export-framework-guide.mjs"
+  },
+  "dependencies": {
+    "dotenv": "^16.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.41.0",
+    "@types/node":      "^20.0.0",
+    "typescript":       "^5.3.0",
+    "xlsx":             "^0.18.5"
+  }
+}

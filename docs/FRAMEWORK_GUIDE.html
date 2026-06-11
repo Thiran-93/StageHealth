@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Glaukos SCRAII API Health Framework — Guide</title>
+  <style>
+    :root { --text: #1a1a2e; --muted: #555; --border: #dde3ee; --code-bg: #f4f6fa; --accent: #2563eb; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.6;
+      color: var(--text);
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 2rem 2.5rem 4rem;
+      background: #fff;
+    }
+    h1 { font-size: 1.85rem; border-bottom: 3px solid var(--accent); padding-bottom: 0.5rem; margin-top: 0; }
+    h2 { font-size: 1.35rem; margin-top: 2.2rem; color: #0f172a; border-bottom: 1px solid var(--border); padding-bottom: 0.35rem; }
+    h3 { font-size: 1.1rem; margin-top: 1.5rem; color: #334155; }
+    h4 { font-size: 1rem; margin-top: 1.2rem; }
+    p { margin: 0.65rem 0; }
+    blockquote {
+      margin: 1rem 0;
+      padding: 0.75rem 1rem;
+      border-left: 4px solid var(--accent);
+      background: #f0f7ff;
+      color: #1e3a5f;
+    }
+    code {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.88em;
+      background: var(--code-bg);
+      padding: 0.15em 0.4em;
+      border-radius: 4px;
+    }
+    pre {
+      background: #1e293b;
+      color: #e2e8f0;
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      margin: 1rem 0;
+    }
+    pre code { background: none; padding: 0; color: inherit; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: 0.92rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.55rem 0.75rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f1f5f9; font-weight: 600; }
+    tr:nth-child(even) td { background: #fafbfc; }
+    ul { margin: 0.5rem 0 0.75rem 1.25rem; padding: 0; }
+    li { margin: 0.25rem 0; }
+    hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+    .footer { margin-top: 3rem; font-size: 0.85rem; color: var(--muted); font-style: italic; }
+    @media print {
+      body { padding: 1rem; max-width: 100%; }
+      pre { white-space: pre-wrap; word-break: break-word; }
+      h2 { page-break-after: avoid; }
+      table, pre { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+<h1>Glaukos SCRAII API Health Framework — Overview &amp; Guide</h1>
+
+<blockquote><p><strong>Purpose of this document:</strong> Share this with an AI assistant (or teammate) to quickly understand what this automation framework does, how it is structured, and what Glaukos-specific behavior has been implemented.  </p></blockquote>
+<blockquote><p><strong>Last updated:</strong> June 2026</p></blockquote>
+
+<hr>
+
+<h2>1. What This Project Does</h2>
+
+<p>This is a <strong>Playwright + TypeScript</strong> automation framework that logs into <strong>SCRAII</strong> (<code>www.scraii.com</code>), navigates every configured dashboard under the <strong>Glaukos</strong> client, performs UI interactions (tabs, drill-downs, expand icons, map clicks, etc.), and <strong>captures API responses</strong> triggered by those interactions.</p>
+
+<p>Each captured API is classified as:</p>
+
+<table>
+<tr><th>Category</th><th>Meaning</th></tr>
+<tr><td><strong>PASSED</strong></td><td>HTTP 2xx and response body looks healthy</td></tr>
+<tr><td><strong>FAILED</strong></td><td>HTTP error or Oracle/SQL error in body</td></tr>
+<tr><td><strong>NO_DATA</strong></td><td>API returned empty / zero rows</td></tr>
+</table>
+
+<p>At the end of a run, an <strong>Excel report</strong> is written to <code>/reports</code> and an HTML dashboard may open automatically.</p>
+
+<p>This project is modeled on the <strong>Sanofi</strong> framework but lives in a <strong>separate folder</strong> with Glaukos-specific adaptations.</p>
+
+<hr>
+
+<h2>2. Project Isolation (Important)</h2>
+
+<table>
+<tr><th></th><th><strong>Glaukos (this project)</strong></th><th><strong>Sanofi (unchanged reference)</strong></th></tr>
+<tr><td><strong>Path</strong></td><td><code>c:\Users\Thiranr\Desktop\ProdHealth</code></td><td><code>c:\Users\Thiranr\Desktop\Projects\ApiTesting\ProdHealth</code></td></tr>
+<tr><td><strong>Client</strong></td><td>Glaukos</td><td>Sanofi</td></tr>
+<tr><td><strong>Brand filter</strong></td><td>Skipped — uses app default</td><td>Switches to Rezurock</td></tr>
+<tr><td><strong>Source filter (LOOPBACK)</strong></td><td>Skipped — uses default source</td><td>Switches to LOOPBACK on many dashboards</td></tr>
+<tr><td><strong>Data Quality</strong></td><td>DQM-New skipped (not configured)</td><td>Full DQM-New drill-down</td></tr>
+<tr><td><strong>FRM dashboards</strong></td><td>5 Glaukos-specific dashboards</td><td>Full Sanofi FRM/Sales set</td></tr>
+</table>
+
+<p><strong>Rule:</strong> Only edit files under <code>ProdHealth</code>. Never modify the Sanofi <code>ApiTesting\ProdHealth</code> project.</p>
+
+<hr>
+
+<h2>3. Tech Stack</h2>
+
+<ul><li><strong>Playwright</strong> (<code>@playwright/test</code>) — browser automation</li>
+<li><strong>TypeScript</strong> — framework code</li>
+<li><strong>dotenv</strong> — credentials from <code>.env</code></li>
+<li><strong>xlsx</strong> — Excel report generation</li>
+</ul>
+<hr>
+
+<h2>4. Project Structure</h2>
+
+<pre><code class="lang-text">
+ProdHealth/
+├── .env                          # SC_RAII_USER, SC_RAII_PASS, optional overrides
+├── playwright.config.ts          # Headed, no timeouts, 1 worker, sequential
+├── package.json                  # npm run test:* scripts
+├── docs/
+│   └── FRAMEWORK_GUIDE.md        # ← this file
+├── tests/
+│   ├── allModules.spec.ts        # Full scan: Ops → Inv → DQ → FRM
+│   ├── operations.spec.ts
+│   ├── inventory.spec.ts
+│   ├── dataQuality.spec.ts
+│   └── frm.spec.ts
+├── framework/
+│   ├── auth.ts                   # Login + MFA + Glaukos client selection
+│   ├── apiListener.ts            # Intercepts &amp; classifies API calls
+│   ├── navigator.ts              # Shared navigation helpers (open module, tabs, expand, etc.)
+│   ├── dashboardWait.ts          # Spinner/heatmap/content readiness waits
+│   ├── excelReporter.ts          # Writes Excel + opens HTML dashboard
+│   ├── types.ts                  # ApiResult, ModuleConfig interfaces
+│   ├── index.ts                  # exploreAllModules() orchestrator
+│   ├── modules/                  # Thin re-exports to navigators
+│   │   ├── operations.ts
+│   │   ├── inventory.ts
+│   │   ├── dataQuality.ts
+│   │   └── frm.ts
+│   └── navigators/               # Per-module dashboard logic
+│       ├── operationsNavigator.ts
+│       ├── inventoryNavigator.ts
+│       ├── dataQualityNavigator.ts
+│       ├── frmNavigator.ts
+│       └── frmSalesNavigator.ts  # Shared FRM navigation (also used by Sanofi pattern)
+└── reports/                      # Generated Excel health reports
+</code></pre>
+
+<hr>
+
+<h2>5. End-to-End Test Flow</h2>
+
+<pre><code class="lang-text">
+┌─────────────┐    ┌──────────────┐    ┌─────────────────────┐    ┌──────────────┐
+│ loginWithMFA│ →  │ attachApi    │ →  │ explore&lt;Module&gt;()   │ →  │ generateExcel│
+│ (auth.ts)   │    │ Listener     │    │ per module navigator│    │ (reports/)   │
+└─────────────┘    └──────────────┘    └─────────────────────┘    └──────────────┘
+</code></pre>
+
+<h3>Per-module loop (same pattern everywhere)</h3>
+
+<ul><li><code>openModule(page, { name, menuSelector })</code> — click sidebar menu item</li>
+<li>Count <strong>View</strong> buttons on module landing page</li>
+<li>For each dashboard button:</li>
+</ul><p>   - Click <strong>View</strong> → wait for dashboard load</p>
+<p>   - <code>setContext({ module, dashboard, tab })</code> — tag APIs in report</p>
+<p>   - <code>captureKPIWidgets(page)</code> — settle + let APIs fire</p>
+<p>   - Run dashboard-specific drill-down logic</p>
+<p>   - Return to module list (or go back) → next dashboard</p>
+
+<h3>API labeling</h3>
+
+<p><code>setContext()</code> in <code>apiListener.ts</code> stamps every intercepted API with:</p>
+
+<ul><li><code>module</code> — e.g. Operations, FRM</li>
+<li><code>dashboard</code> — e.g. Patient List, SOC List</li>
+<li><code>tab</code> — e.g. <code>ShowBy[State] &gt; Sites List &gt; Expand</code></li>
+</ul>
+<hr>
+
+<h2>6. Environment &amp; Configuration</h2>
+
+<h3>Required <code>.env</code> variables</h3>
+
+<pre><code class="lang-env">
+SC_RAII_USER=your@email.com
+SC_RAII_PASS=yourpassword
+</code></pre>
+
+<h3>Optional overrides</h3>
+
+<pre><code class="lang-env">
+BASE_URL=https://www.scraii.com
+SC_RAII_CLIENT=Glaukos
+SC_RAII_BRAND=Rezurock          # Ignored for Glaukos (brand filter is skipped)
+OPEN_DASHBOARD=false            # Skip auto-opening HTML dashboard after report
+</code></pre>
+
+<h3>Playwright config highlights</h3>
+
+<ul><li><code>timeout: 0</code> — full scan can take 15–20+ minutes</li>
+<li><code>workers: 1</code> — single browser session</li>
+<li><code>headless: false</code> by default — MFA requires headed mode</li>
+<li>Screenshots/video on failure; trace on first retry</li>
+</ul>
+<hr>
+
+<h2>7. Authentication (<code>framework/auth.ts</code>)</h2>
+
+<ul><li>Navigate to <code>/login</code>, fill email/password</li>
+<li>Wait for MFA input → <strong><code>page.pause()</code></strong> — human enters MFA code in browser, clicks <strong>Resume</strong> in Playwright Inspector</li>
+<li>Click Verify</li>
+<li>Select client <strong>Glaukos</strong> from <code>mat-select</code></li>
+<li>Confirm popup</li>
+<li>Optionally handle <strong>Select Config → S3</strong> popup (if present)</li>
+<li><code>page.reload()</code> + settle — ensures app shell is ready before module navigation</li>
+</ul>
+<p><strong>Note:</strong> Auth state is not persisted between runs. Each run requires manual MFA unless that is added later.</p>
+
+<hr>
+
+<h2>8. API Capture (<code>framework/apiListener.ts</code>)</h2>
+
+<h3>What gets tracked</h3>
+
+<p>Regex matches paths like:</p>
+
+<pre><code class="lang-text">
+/PSS/ | /FRM/ | /DQM/ | /Sales/ | /Operations/
+get-pss-data | get-patient-list | get-frm | get-dqm
+-filter | execution
+</code></pre>
+
+<h3>Classification rules</h3>
+
+<ul><li><strong>FAILED</strong> if HTTP status ≥ 400, or body contains <code>ORA-</code>, <code>oracle error</code>, <code>exception</code>, etc.</li>
+<li><strong>NO_DATA</strong> if body contains <code>no data</code>, <code>no records</code>, <code>0 rows</code>, etc.</li>
+<li><strong>PASSED</strong> otherwise, with optional numeric <code>count</code> extracted from JSON body</li>
+</ul>
+<h3>Key function for navigators</h3>
+
+<pre><code class="lang-typescript">
+setContext({ module?: string; dashboard?: string; tab?: string })
+captureKPIWidgets(page)  // from navigator.ts — triggers settle + API capture window
+</code></pre>
+
+<hr>
+
+<h2>9. Reporting (<code>framework/excelReporter.ts</code>)</h2>
+
+<p>Output: <code>reports/SCRAII_Health_&lt;timestamp&gt;.xlsx</code></p>
+
+<table>
+<tr><th>Sheet</th><th>Contents</th></tr>
+<tr><td>SUMMARY</td><td>Pass/fail/no-data counts per module</td></tr>
+<tr><td>PASSED_APIS</td><td>Healthy APIs with counts</td></tr>
+<tr><td>FAILED_APIS</td><td>HTTP/body errors</td></tr>
+<tr><td>NO_DATA_APIS</td><td>Empty responses</td></tr>
+<tr><td>ERROR_DETAIL</td><td>Full error previews</td></tr>
+</table>
+
+<p>Console also prints per-module totals at end of <code>allModules.spec.ts</code>.</p>
+
+<hr>
+
+<h2>10. Shared Navigation (<code>framework/navigator.ts</code>)</h2>
+
+<p>Key exported helpers used across all modules:</p>
+
+<table>
+<tr><th>Function</th><th>Purpose</th></tr>
+<tr><td><code>openModule()</code></td><td>Open sidebar module by menu ID</td></tr>
+<tr><td><code>getDashboardName()</code></td><td>Read dashboard title from View button card</td></tr>
+<tr><td><code>applyBrandFilter()</code></td><td><strong>Glaukos: no-op</strong> (logs skip)</td></tr>
+<tr><td><code>captureKPIWidgets()</code></td><td>Wait for content + capture APIs</td></tr>
+<tr><td><code>navigateTabs()</code></td><td>Click all <code>.mat-tab-label</code> tabs</td></tr>
+<tr><td><code>drillAgGrid()</code></td><td>Expand <code>gridload_circle</code> + dblclick heatmap cells</td></tr>
+<tr><td><code>clickBackArrow()</code></td><td>Navigate back after drill-down</td></tr>
+<tr><td><code>waitForDashboardLoad()</code></td><td>Spinner + content ready (in <code>dashboardWait.ts</code>)</td></tr>
+</table>
+
+<h3>Common selectors</h3>
+
+<pre><code class="lang-typescript">
+ALL_OPEN_BTNS     = 'button:has-text("View")'   // dashboard open buttons
+EXPAND_ICON       = '[data-mat-icon-name="gridload_circle"]'
+TAB_SEL           = '.mat-tab-label'
+SHOW_BY_SELECT    = 'mat-select.sort_by_select' / 'select.sort_by_select'
+BRAND_FILTER      = env SC_RAII_BRAND or "Rezurock" (skipped for Glaukos)
+</code></pre>
+
+<h3>Glaukos timing constant (Operations)</h3>
+
+<pre><code class="lang-typescript">
+GLAUKOS_POST_LOAD_MS = 12_000  // extra settle after heatmap/spinner clears
+</code></pre>
+
+<hr>
+
+<h2>11. Module Reference</h2>
+
+<h3>11.1 Operations — <code>[id="100101"]</code></h3>
+
+<p><strong>File:</strong> <code>framework/navigators/operationsNavigator.ts</code></p>
+
+<p>Most dashboards reuse Sanofi drill-down logic <strong>without LOOPBACK source switching</strong>.</p>
+
+<table>
+<tr><th>Dashboard / Pattern</th><th>Glaukos Behavior</th></tr>
+<tr><td><strong>DPM / DEM Live</strong></td><td>Wait for heatmap → 12s settle → capture → expand icon → dblclick cell → control chart popup → close</td></tr>
+<tr><td><strong>DPM / DEM History</strong></td><td>Capture → simple ag-grid expand (no dblclick)</td></tr>
+<tr><td><strong>DPM iCare</strong></td><td>Default source only, expand + dblclick</td></tr>
+<tr><td><strong>Data Validation Monitor (DVM)</strong></td><td>3-page drill: source chart → file type row → error details</td></tr>
+<tr><td><strong>Smoke Test Monitor (STM)</strong></td><td>Skip date cycling if widgets already have data → click treemap → 10s popup wait → expand dropdown/<code>gridload_circle</code> → capture → close popup</td></tr>
+<tr><td><strong>Outstanding Defects</strong></td><td><strong>Capture only</strong> — no expand/customLinkLabel/back/Defects tab drill-downs</td></tr>
+<tr><td><strong>Dispense Trend (Ops)</strong></td><td>Tab clicks only</td></tr>
+<tr><td><strong>Missing Token IDs</strong></td><td>Brand skip → capture</td></tr>
+<tr><td><strong>Other dashboards</strong></td><td><code>navigateTabs()</code> on default source</td></tr>
+<tr><td><strong>Excluded</strong></td><td>Outstanding Defects-Ops, Inventory Reconciliation-Ops, Dispense Trend-Ops, non-internal Data Extract Monitor</td></tr>
+</table>
+
+<hr>
+
+<h3>11.2 Inventory — <code>[id="100107"]</code></h3>
+
+<p><strong>File:</strong> <code>framework/navigators/inventoryNavigator.ts</code></p>
+
+<p>Sanofi IR flows restored, <strong>no LOOPBACK</strong> source switch.</p>
+
+<table>
+<tr><th>Dashboard</th><th>Behavior</th></tr>
+<tr><td><strong>IR Pre-ODS</strong></td><td><code>drillIRPreODS()</code> — click difference cell → IR Details tab → expand icon → ShowBy options → row arrows</td></tr>
+<tr><td><strong>IR Main</strong></td><td><code>navigateIRMainTabs()</code> — IR Summary + Inventory Reconciliation tabs → ShowBy + row arrows + IR-SP column headers</td></tr>
+<tr><td><strong>After drill</strong></td><td><code>navigateBackToFirst()</code> — click back arrow until at landing</td></tr>
+</table>
+
+<hr>
+
+<h3>11.3 Data Quality — <code>[id="100108"]</code></h3>
+
+<p><strong>File:</strong> <code>framework/navigators/dataQualityNavigator.ts</code></p>
+
+<table>
+<tr><th>Dashboard</th><th>Glaukos Behavior</th></tr>
+<tr><td><strong>Dispense Trend</strong></td><td>Click each tab → capture (no heatmap drill)</td></tr>
+<tr><td><strong>Data Quality Monitor (DQM)</strong></td><td>Capture only</td></tr>
+<tr><td><strong>Data Quality Monitor - New</strong></td><td><strong>Skipped</strong> — not configured for Glaukos yet</td></tr>
+</table>
+
+<hr>
+
+<h3>11.4 FRM — <code>[id="100110"]</code></h3>
+
+<p><strong>Files:</strong> <code>frmNavigator.ts</code> → <code>frmSalesNavigator.ts</code></p>
+
+<p>Glaukos has <strong>5 dashboards</strong> (View buttons on FRM landing page):</p>
+
+<table>
+<tr><th>#</th><th>Dashboard</th><th>Behavior</th></tr>
+<tr><td>1</td><td><strong>Patient Awaiting Therapy</strong></td><td>ShowBy loop → click <code>circle.treeCircle</code> → wait 12s for popup → expand dropdown icon → click "Patients" link → Patient List → Patient Card → back</td></tr>
+<tr><td>2</td><td><strong>Patient List</strong></td><td>Click numeric Patient ID (skip header "DU Patient ID") → Patient Card → highlighted gantt bar → TX popup → capture → close → back</td></tr>
+<tr><td>3</td><td><strong>SOC List</strong></td><td>See detailed flow below</td></tr>
+<tr><td>4</td><td><strong>Prescriber List</strong></td><td>Click prescriber name → Prescriber Card → Patient List → Patient Card (highlighted bar) → back chain</td></tr>
+<tr><td>5</td><td><strong>SOC Patient List</strong></td><td><strong>Capture only</strong> after dashboard loads — no drill-down</td></tr>
+</table>
+
+<h4>SOC List detailed flow (<code>handleSocList</code>)</h4>
+
+<p><strong>ShowBy: State (default)</strong></p>
+<ul><li>Capture APIs after map loads (<code>duc-us-map#territory-map</code>)</li>
+<li>Click a dark-blue / high-value state (e.g. IL 228)</li>
+<li>Page scrolls to <strong>Sites List</strong> grid</li>
+<li>Click <strong>Expand All</strong> (<code>gridload_circle</code>) → capture</li>
+<li>Click expand again to minimize</li>
+</ul>
+<p><strong>ShowBy: SOC</strong></p>
+<ul><li>Select SOC from dropdown</li>
+<li>Click highest-value bubble on map (e.g. 31, 22)</li>
+<li>Wait for Sites List grid</li>
+<li>Expand → capture → minimize</li>
+<li>Next dashboard</li>
+</ul>
+<h4>Patient Card gantt interaction (shared across PAT, Patient List, Prescriber List)</h4>
+
+<ul><li>Navigate all Patient Card tabs → capture</li>
+<li>Click <strong>Expand All</strong> gantt icon (<code>gridload_circle</code>)</li>
+<li>Click <strong>highlighted/bold</strong> <code>path.timeRect</code> bar aligned with bold tree row (e.g. orange "ENROLLMENT RECEIVED")</li>
+<li>Wait for <code>app-transaction-detail-popup</code> (15s timeout)</li>
+<li>Expand accordion sections → capture</li>
+<li>Close popup → back</li>
+</ul>
+<h4>Patient ID click rules</h4>
+
+<p>Skips header cells and non-numeric text. Only clicks values matching numeric Patient IDs (3+ digits).</p>
+
+<hr>
+
+<h2>12. Run Commands</h2>
+
+<pre><code class="lang-bash">
+cd c:\Users\Thiranr\Desktop\ProdHealth
+
+# Install dependencies (first time)
+npm install
+npm run install:browsers
+
+# Full scan (all 4 modules, ~15–20 min)
+npm run test:all
+
+# Individual modules
+npm run test:ops
+npm run test:inv
+npm run test:dq
+npm run test:frm
+
+# View last Playwright HTML report
+npm run report
+</code></pre>
+
+<h3>Typical headed workflow</h3>
+
+<ul><li>Run <code>npm run test:all</code> (or a single module)</li>
+<li>Browser opens → enter MFA when paused</li>
+<li>Click <strong>Resume</strong> in Playwright Inspector</li>
+<li>Watch console logs for dashboard-by-dashboard progress</li>
+<li>Check <code>reports/</code> for Excel output when done</li>
+</ul>
+<hr>
+
+<h2>13. Debugging Tips</h2>
+
+<h3>When a dashboard misbehaves</h3>
+
+<ul><li>Run single module: <code>npm run test:frm</code> (faster iteration)</li>
+<li>Use Playwright Inspector during <code>page.pause()</code> at MFA, or add temporary <code>page.pause()</code> in navigator</li>
+<li>Check <code>playwright-report/</code> and <code>test-results/</code> for screenshots/video on failure</li>
+<li>Share with AI:</li>
+</ul><p>   - Dashboard name + module</p>
+<p>   - Console log snippet</p>
+<p>   - Playwright Inspector locator that failed</p>
+<p>   - Screenshot of target element (with DevTools attributes)</p>
+
+<h3>Common Glaukos issues already addressed</h3>
+
+<table>
+<tr><th>Issue</th><th>Fix applied</th></tr>
+<tr><td>Heatmap clicked before data loaded</td><td><code>GLAUKOS_POST_LOAD_MS = 12s</code> + <code>waitForHeatmapLoad()</code></td></tr>
+<tr><td>STM kept cycling dates despite loaded widgets</td><td><code>stmHasWidgetData()</code> checks treemap rects, KPIs, grid rows</td></tr>
+<tr><td>Outstanding Defects hung on expand/customLinkLabel</td><td>Changed to capture-only</td></tr>
+<tr><td>SOC Patient List clicked "DU Patient ID" header</td><td>Dedicated capture-only handler</td></tr>
+<tr><td>Patient Card clicked wrong gantt bar</td><td><code>clickHighlightedGanttBar()</code> targets bold tree row + aligned bar</td></tr>
+<tr><td>IR dashboards did nothing</td><td>Restored <code>drillIRPreODS</code> / <code>navigateIRMainTabs</code> without LOOPBACK</td></tr>
+</table>
+
+<hr>
+
+<h2>14. Key Design Principles</h2>
+
+<ul><li><strong>Minimize scope</strong> — Glaukos differences are isolated in navigator <code>if</code> blocks; shared Sanofi logic is reused where behavior matches.</li>
+<li><strong>API context tagging</strong> — Every <code>setContext()</code> call ensures report rows are traceable to exact UI state.</li>
+<li><strong>No brand/source switching</strong> — Glaukos uses app defaults throughout.</li>
+<li><strong>Sequential single session</strong> — One login, one browser, all modules in order.</li>
+<li><strong>Human MFA gate</strong> — Auth pauses for manual MFA entry; not yet automated.</li>
+</ul>
+<hr>
+
+<h2>15. Known Constraints &amp; Future Work</h2>
+
+<table>
+<tr><th>Item</th><th>Status</th></tr>
+<tr><td>DQM-New dashboard</td><td>Not configured for Glaukos — skipped</td></tr>
+<tr><td>Auth state reuse</td><td>Not implemented — MFA every run</td></tr>
+<tr><td>SOC List</td><td>Implemented (State + SOC ShowBy flows)</td></tr>
+<tr><td>KPI Dashboard / Extracts / Loopback in FRM</td><td>Code exists in <code>frmSalesNavigator.ts</code> but Glaukos FRM only has 5 dashboards</td></tr>
+<tr><td>Field Sales module</td><td>Not in Glaukos scope yet</td></tr>
+</table>
+
+<hr>
+
+<h2>16. How to Use This Doc with AI</h2>
+
+<p>When starting a new AI session for this project, share:</p>
+
+<ul><li><strong>This file</strong> (<code>docs/FRAMEWORK_GUIDE.md</code>)</li>
+<li><strong>The specific issue</strong> — module, dashboard name, what happened vs. expected</li>
+<li><strong>Constraint</strong> — only edit <code>c:\Users\Thiranr\Desktop\ProdHealth</code>, never Sanofi <code>ApiTesting\ProdHealth</code></li>
+<li><strong>Screenshot or Inspector log</strong> if debugging a selector</li>
+</ul>
+<h3>Example prompt</h3>
+
+<blockquote><p>Read <code>docs/FRAMEWORK_GUIDE.md</code>. In Glaukos FRM → SOC List, the State click works but the expand icon is not found after scroll. Fix only <code>frmSalesNavigator.ts</code> without affecting other dashboards.</p></blockquote>
+
+<h3>Files AI will most often edit</h3>
+
+<table>
+<tr><th>Task</th><th>Primary file(s)</th></tr>
+<tr><td>Login / client selection</td><td><code>framework/auth.ts</code></td></tr>
+<tr><td>Shared helpers / brand skip</td><td><code>framework/navigator.ts</code></td></tr>
+<tr><td>Operations dashboard logic</td><td><code>framework/navigators/operationsNavigator.ts</code></td></tr>
+<tr><td>Inventory IR flows</td><td><code>framework/navigators/inventoryNavigator.ts</code></td></tr>
+<tr><td>Data Quality</td><td><code>framework/navigators/dataQualityNavigator.ts</code></td></tr>
+<tr><td>FRM / SOC / Patient Card</td><td><code>framework/navigators/frmSalesNavigator.ts</code></td></tr>
+<tr><td>Wait timing</td><td><code>framework/dashboardWait.ts</code></td></tr>
+<tr><td>API tracking rules</td><td><code>framework/apiListener.ts</code></td></tr>
+</table>
+
+<hr>
+
+<h2>17. Quick Reference — Module Menu IDs</h2>
+
+<table>
+<tr><th>Module</th><th>Sidebar selector</th></tr>
+<tr><td>Operations</td><td><code>[id="100101"]</code></td></tr>
+<tr><td>Inventory</td><td><code>[id="100107"]</code></td></tr>
+<tr><td>Data Quality</td><td><code>[id="100108"]</code></td></tr>
+<tr><td>FRM</td><td><code>[id="100110"]</code></td></tr>
+</table>
+
+<hr>
+
+<p><em>This document reflects the framework state as of the Glaukos implementation phase. Update it when new modules, dashboards, or behavioral changes are added.</em></p>
+
+<p class="footer">Generated from FRAMEWORK_GUIDE.md — Glaukos SCRAII API Health Framework</p>
+</body>
+</html>

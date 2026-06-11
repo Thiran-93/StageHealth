@@ -1,0 +1,2518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SCRAII Stage API Health Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="scraii_latest.js" onerror="/* file absent on first run, that's fine */"></script>
+<script src="scraii_screenshots.js" onerror="/* no failure screenshots this run */"></script>
+<style>
+  :root {
+    --bg: #f0f3f7;
+    --surface: #ffffff;
+    --surface-2: #e4e9f0;
+    --border: rgba(30, 50, 80, 0.10);
+    --border-strong: rgba(30, 50, 80, 0.20);
+    --text: #1a2030;
+    --text-2: #5a6878;
+    --text-3: #7e90a4;
+    --accent: #4a82b0;
+    --accent-2: #dce8f4;
+    --pass: #1D9E75;
+    --pass-bg: #E1F5EE;
+    --pass-text: #0F6E56;
+    --fail: #E24B4A;
+    --fail-bg: #FCEBEB;
+    --fail-text: #A32D2D;
+    --warn: #EF9F27;
+    --warn-bg: #FAEEDA;
+    --warn-text: #854F0B;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow-sm: 0 1px 2px rgba(20, 30, 50, 0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161a20;
+      --surface: #1e2430;
+      --surface-2: #262e3c;
+      --border: rgba(120, 150, 180, 0.10);
+      --border-strong: rgba(120, 150, 180, 0.22);
+      --text: #dce2ea;
+      --text-2: #7e90a4;
+      --text-3: #5a6878;
+      --accent: #5890c0;
+      --accent-2: #1a3050;
+      --pass: #5DCAA5;
+      --pass-bg: rgba(29, 158, 117, 0.15);
+      --pass-text: #9FE1CB;
+      --fail: #F09595;
+      --fail-bg: rgba(226, 75, 74, 0.15);
+      --fail-text: #F7C1C1;
+      --warn: #FAC775;
+      --warn-bg: rgba(239, 159, 39, 0.15);
+      --warn-text: #FAC775;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  .wrap {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px 28px 48px;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .header h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .header .subtitle {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--text-2);
+  }
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Buttons */
+  button, .btn {
+    appearance: none;
+    background: var(--surface);
+    color: var(--text);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 14px;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-weight: 500;
+  }
+  button:hover, .btn:hover {
+    background: var(--surface-2);
+    border-color: var(--border-strong);
+  }
+  button:active, .btn:active { transform: scale(0.98); }
+  button.primary, .btn.primary {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+  button.primary:hover, .btn.primary:hover {
+    background: var(--accent);
+    opacity: 0.88;
+  }
+
+  /* KPI Cards */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--text-3);
+  }
+  .kpi-card.pass::before { background: var(--pass); }
+  .kpi-card.fail::before { background: var(--fail); }
+  .kpi-card.warn::before { background: var(--warn); }
+  .kpi-card.accent::before { background: var(--accent); }
+  .kpi-label {
+    font-size: 12px;
+    color: var(--text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 500;
+  }
+  .kpi-value {
+    font-size: 28px;
+    font-weight: 500;
+    margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-pct {
+    font-size: 13px;
+    color: var(--text-2);
+    font-weight: 400;
+    margin-left: 6px;
+  }
+  .kpi-card.pass .kpi-value { color: var(--pass-text); }
+  .kpi-card.fail .kpi-value { color: var(--fail-text); }
+  .kpi-card.warn .kpi-value { color: var(--warn-text); }
+  @media (prefers-color-scheme: dark) {
+    .kpi-card.pass .kpi-value { color: var(--pass); }
+    .kpi-card.fail .kpi-value { color: var(--fail); }
+    .kpi-card.warn .kpi-value { color: var(--warn); }
+  }
+
+  /* Panel */
+  .panel {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 14px 18px;
+    border-bottom: 0.5px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .panel-title {
+    font-size: 15px;
+    font-weight: 500;
+    margin: 0;
+  }
+  .panel-body { padding: 18px; }
+  .panel-body.no-pad { padding: 0; }
+
+  /* Filters */
+  .filters {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .filters-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  select, input[type="text"], input[type="search"] {
+    appearance: none;
+    background: var(--surface);
+    color: var(--text);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 7px 12px;
+    font-size: 13px;
+    font-family: inherit;
+    min-width: 140px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  select:hover, input[type="text"]:hover, input[type="search"]:hover {
+    border-color: var(--border-strong);
+  }
+  select:focus, input[type="text"]:focus, input[type="search"]:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-2);
+  }
+  input[type="text"], input[type="search"] {
+    cursor: text;
+    min-width: 200px;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 2px;
+    border-bottom: 0.5px solid var(--border);
+    margin-bottom: 16px;
+    overflow-x: auto;
+  }
+  .tab {
+    padding: 10px 16px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-2);
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .tab:hover { color: var(--text); background: transparent; border-color: transparent; }
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+  .tab-count {
+    display: inline-block;
+    background: var(--surface-2);
+    color: var(--text-2);
+    padding: 1px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    margin-left: 6px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Table */
+  .table-wrap {
+    overflow-x: auto;
+    max-height: 600px;
+    overflow-y: auto;
+  }
+  table.data {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.data thead {
+    position: sticky;
+    top: 0;
+    background: var(--surface-2);
+    z-index: 1;
+  }
+  table.data th {
+    text-align: left;
+    padding: 10px 14px;
+    font-weight: 500;
+    color: var(--text-2);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 0.5px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  table.data th:hover { color: var(--text); }
+  table.data th.sort-asc::after { content: ' ↑'; color: var(--accent); }
+  table.data th.sort-desc::after { content: ' ↓'; color: var(--accent); }
+  table.data td {
+    padding: 10px 14px;
+    border-bottom: 0.5px solid var(--border);
+    vertical-align: top;
+  }
+  table.data tr:hover td { background: var(--surface-2); }
+  table.data td.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  table.data td.mono {
+    font-family: "SF Mono", Consolas, monospace;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .status-badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .status-badge.pass { background: var(--pass-bg); color: var(--pass-text); }
+  .status-badge.fail { background: var(--fail-bg); color: var(--fail-text); }
+  .status-badge.warn { background: var(--warn-bg); color: var(--warn-text); }
+  .http-status {
+    display: inline-block;
+    min-width: 2.5em;
+    text-align: center;
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .http-status.ok { background: var(--pass-bg); color: var(--pass-text); }
+  .http-status.fail { background: var(--fail-bg); color: var(--fail-text); }
+  .http-status.warn { background: var(--warn-bg); color: var(--warn-text); }
+  table.data td.fail-reason {
+    color: var(--fail-text);
+    font-weight: 500;
+    max-width: 360px;
+  }
+  .fail-shot {
+    display: block;
+    max-width: 120px;
+    max-height: 68px;
+    border-radius: 6px;
+    border: 0.5px solid var(--border);
+    cursor: zoom-in;
+    object-fit: cover;
+  }
+  .fail-shot-lg {
+    display: block;
+    max-width: 100%;
+    max-height: 420px;
+    border-radius: 8px;
+    border: 0.5px solid var(--border);
+    margin-top: 8px;
+  }
+  .fail-shot-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .shot-download-btn {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 0.5px solid var(--border);
+    background: var(--surface-2);
+    color: var(--accent);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .shot-download-btn:hover {
+    background: var(--accent);
+    color: #fff;
+  }
+  .shot-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+  .failure-type {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .failure-type.glitch { background: rgba(239,159,39,0.18); color: #EF9F27; }
+  .failure-type.real { background: rgba(226,75,74,0.15); color: #E24B4A; }
+  .expand-btn {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: var(--accent);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .expand-btn:hover { opacity: 0.7; }
+  .expand-row td {
+    background: var(--surface-2);
+    padding: 12px 14px 14px 40px;
+  }
+  .expand-row pre {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 12px;
+    color: var(--text-2);
+    max-height: 300px;
+    overflow-y: auto;
+  }
+  .truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 300px;
+  }
+
+  /* Chart containers */
+  .chart-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 900px) {
+    .chart-grid { grid-template-columns: 1fr; }
+  }
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 260px;
+  }
+  .chart-wrap.tall { height: 320px; }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-2);
+  }
+  .empty h2 {
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--text);
+    margin: 0 0 6px;
+  }
+  .empty p {
+    margin: 0 0 20px;
+    font-size: 14px;
+  }
+  .empty .hint {
+    font-size: 12px;
+    color: var(--text-3);
+    margin-top: 16px;
+  }
+
+  /* Drop zone */
+  .drop-zone {
+    border: 2px dashed var(--border-strong);
+    border-radius: var(--radius);
+    padding: 48px 20px;
+    text-align: center;
+    background: var(--surface);
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: var(--accent-2);
+  }
+  .drop-zone-icon {
+    font-size: 32px;
+    line-height: 1;
+    color: var(--text-3);
+    margin-bottom: 8px;
+  }
+
+  /* Utilities */
+  .hidden { display: none !important; }
+  .muted { color: var(--text-2); }
+  .row-count {
+    font-size: 12px;
+    color: var(--text-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Regression panel */
+  .regression-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .reg-card {
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .reg-icon { font-size: 20px; line-height: 1; }
+  .reg-label { font-size: 12px; color: var(--text-2); }
+  .reg-val { font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .reg-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .reg-table th {
+    text-align: left; padding: 8px 12px; font-weight: 500;
+    color: var(--text-2); font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.04em; background: var(--surface-2);
+    border-bottom: 0.5px solid var(--border);
+  }
+  .reg-table td {
+    padding: 8px 12px; border-bottom: 0.5px solid var(--border);
+  }
+  .reg-table tr:hover td { background: var(--surface-2); }
+  .reg-missing { color: var(--fail); }
+  .reg-new { color: var(--accent); }
+  .reg-changed { color: var(--warn); }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 12px;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+  }
+
+  /* Global Filter Bar — SCRAII-inspired sticky top bar */
+  .global-filter-bar {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 20px;
+    margin-bottom: 20px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .global-filter-bar .filters-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-right: 4px;
+  }
+  .global-filter-bar select,
+  .global-filter-bar input[type="search"] {
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 13px;
+    min-width: 150px;
+  }
+  .global-filter-bar select:focus,
+  .global-filter-bar input[type="search"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-2);
+  }
+  .global-filter-bar button {
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 6px;
+  }
+  .global-filter-bar .btn-reset {
+    background: transparent;
+    color: var(--fail);
+    border: 1px solid var(--fail);
+  }
+  .global-filter-bar .btn-reset:hover {
+    background: var(--fail-bg);
+  }
+  .global-filter-bar .btn-export {
+    background: var(--accent);
+    color: white;
+    border: 1px solid var(--accent);
+  }
+  .global-filter-bar .btn-export:hover {
+    opacity: 0.9;
+  }
+
+  /* Heatmap full-width */
+  .heatmap-fullwidth {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 20px;
+  }
+  .heatmap-fullwidth .heatmap-title {
+    font-size: 15px;
+    font-weight: 500;
+    margin-bottom: 12px;
+  }
+  #heatmap-grid {
+    max-height: none !important;
+    overflow: auto;
+  }
+
+  /* Heatmap Drill-down Modal */
+  .drilldown-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.7); z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(3px);
+  }
+  .drilldown-overlay.hidden { display: none; }
+  .drilldown-modal {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 12px; width: 92vw; max-height: 88vh;
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+  }
+  .drilldown-header {
+    padding: 18px 24px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .drilldown-header h2 { font-size: 16px; font-weight: 600; margin: 0; color: var(--text); }
+  .drilldown-header .drilldown-subtitle { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+  .drilldown-close {
+    background: none; border: 1px solid var(--border-strong); border-radius: 6px;
+    color: var(--text-2); font-size: 18px; width: 34px; height: 34px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .drilldown-close:hover { background: var(--surface-2); }
+  .drilldown-summary {
+    padding: 14px 24px; display: flex; gap: 16px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); background: var(--surface);
+  }
+  .drilldown-badge {
+    padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .drilldown-badge.ok { background: rgba(29,158,117,0.15); color: #1D9E75; }
+  .drilldown-badge.critical { background: rgba(226,75,74,0.15); color: #E24B4A; }
+  .drilldown-badge.changed { background: rgba(239,159,39,0.15); color: #EF9F27; }
+  .drilldown-badge.newapi { background: rgba(88,144,192,0.15); color: #5890c0; }
+  .drilldown-body { padding: 0; overflow: auto; flex: 1; }
+  .drilldown-table {
+    width: 100%; border-collapse: collapse; font-size: 12px;
+  }
+  .drilldown-table thead { position: sticky; top: 0; z-index: 2; }
+  .drilldown-table th {
+    background: var(--surface); color: var(--text-2); font-weight: 600;
+    padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border);
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .drilldown-table td {
+    padding: 8px 14px; border-bottom: 1px solid var(--border);
+    color: var(--text); vertical-align: middle;
+  }
+  .drilldown-table tr:hover td { background: var(--surface); }
+  .drilldown-table tr.row-critical td { background: rgba(226,75,74,0.08); }
+  .drilldown-table tr.row-critical:hover td { background: rgba(226,75,74,0.14); }
+  .drilldown-tag {
+    display: inline-block; padding: 2px 8px; border-radius: 4px;
+    font-size: 10px; font-weight: 600; text-transform: uppercase;
+  }
+  .drilldown-tag.pass { background: rgba(29,158,117,0.15); color: #1D9E75; }
+  .drilldown-tag.fail { background: rgba(226,75,74,0.15); color: #E24B4A; }
+  .drilldown-tag.nodata { background: rgba(239,159,39,0.15); color: #EF9F27; }
+  .drilldown-tag.missing { background: #E24B4A; color: #fff; }
+  .drilldown-tag.new { background: rgba(88,144,192,0.15); color: #5890c0; }
+  .drilldown-history-dot {
+    display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin: 0 2px; border: 1px solid rgba(255,255,255,0.2);
+  }
+  .drilldown-history-dot.present { background: #1D9E75; }
+  .drilldown-history-dot.absent { background: #E24B4A; }
+  .drilldown-history-dot.norun { background: var(--surface-2); border-color: var(--border); }
+
+  /* Scrollbar */
+  .table-wrap::-webkit-scrollbar { width: 8px; height: 8px; }
+  .table-wrap::-webkit-scrollbar-track { background: transparent; }
+  .table-wrap::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div>
+      <h1>SCRAII API Health Dashboard</h1>
+      <p class="subtitle" id="subtitle">Select a report file to get started</p>
+    </div>
+    <div class="header-actions">
+      <button id="pick-folder" title="Auto-load latest from reports/ folder (Chrome/Edge)">📁 Link folder</button>
+      <input type="file" id="file-input" accept=".xlsx,.xls" style="display:none" multiple />
+      <button id="pick-file">📄 Upload file</button>
+      <button id="reload-btn" class="primary hidden">↻ Reload latest</button>
+    </div>
+  </div>
+
+  <!-- EMPTY / DROP STATE -->
+  <div id="empty-state" class="drop-zone">
+    <div class="drop-zone-icon">📊</div>
+    <h2 style="margin: 0 0 6px; font-size: 18px; font-weight: 500;">Drop a SCRAII_Stage_Health_*.xlsx file here</h2>
+    <p class="muted" style="margin: 0 0 16px;">or use the buttons above to load a report</p>
+    <p class="hint muted" style="font-size: 12px;">
+      💡 Tip: use <strong>Link folder</strong> (Chrome/Edge) to point at your <code>reports/</code> folder — the dashboard will auto-load the newest file and let you switch between historical reports
+    </p>
+  </div>
+
+  <!-- DASHBOARD (hidden until data loaded) -->
+  <div id="dashboard" class="hidden">
+
+    <!-- Historical reports selector -->
+    <div id="history-bar" class="panel hidden" style="margin-bottom: 16px;">
+      <div class="panel-body" style="padding: 12px 18px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+        <span class="filters-label">Report</span>
+        <select id="report-select" style="min-width: 280px;"></select>
+        <span class="row-count" id="report-count"></span>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card accent">
+        <div class="kpi-label">Total APIs</div>
+        <div class="kpi-value" id="kpi-total">—</div>
+      </div>
+      <div class="kpi-card pass">
+        <div class="kpi-label">Passed</div>
+        <div class="kpi-value"><span id="kpi-passed">—</span><span class="kpi-pct" id="kpi-passed-pct"></span></div>
+      </div>
+      <div class="kpi-card fail">
+        <div class="kpi-label">Failed</div>
+        <div class="kpi-value"><span id="kpi-failed">—</span><span class="kpi-pct" id="kpi-failed-pct"></span></div>
+      </div>
+      <div class="kpi-card warn">
+        <div class="kpi-label">No Data</div>
+        <div class="kpi-value"><span id="kpi-nodata">—</span><span class="kpi-pct" id="kpi-nodata-pct"></span></div>
+      </div>
+    </div>
+
+    <!-- GLOBAL FILTER BAR — SCRAII-inspired sticky top -->
+    <div class="global-filter-bar" id="global-filter-bar">
+      <span class="filters-label">FILTERS</span>
+      <select id="f-module"><option value="">All Modules</option></select>
+      <select id="f-dashboard"><option value="">All Dashboards</option></select>
+      <select id="f-tab"><option value="">All Tabs</option></select>
+      <select id="f-status">
+        <option value="">All Status</option>
+        <option value="PASSED">Passed</option>
+        <option value="FAILED">Failed</option>
+        <option value="NO_DATA">No Data</option>
+      </select>
+      <input type="search" id="f-search" placeholder="Search endpoint / tab / key…" />
+      <button id="reset-filters" class="btn-reset">✕ Reset</button>
+      <button id="export-csv" class="btn-export">⬇ Export CSV</button>
+    </div>
+
+    <!-- Regression comparison (shown when ≥2 reports loaded) -->
+    <div id="regression-panel" class="panel hidden" style="margin-bottom: 20px;">
+      <div class="panel-header">
+        <h3 class="panel-title">API Regression — compared to previous day</h3>
+        <div style="display:flex;align-items:center;gap:12px;">
+          <select id="reg-f-date" style="padding:6px 10px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-size:12px;min-width:200px;">
+            <option value="">Previous day (auto)</option>
+          </select>
+          <span class="row-count" id="reg-compare-label"></span>
+        </div>
+      </div>
+      <div class="panel-body">
+        <!-- Hidden regression filter selects (used by JS internally, synced from global filters) -->
+        <select id="reg-f-module" class="hidden"><option value="">All Modules</option></select>
+        <select id="reg-f-dashboard" class="hidden"><option value="">All Dashboards</option></select>
+
+        <!-- KPI cards -->
+        <div class="regression-grid" id="reg-cards"></div>
+
+        <!-- Butterfly chart (full width) -->
+        <div style="background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);padding:14px;margin:16px 0;">
+          <div style="font-size:13px;font-weight:500;margin-bottom:10px;color:var(--text);">Yesterday vs Today — by module</div>
+          <div style="display:flex;gap:12px;margin-bottom:8px;font-size:11px;color:var(--text-2);">
+            <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:rgba(29,158,117,0.4);"></span>Previous</span>
+            <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:#1D9E75;"></span>Current</span>
+            <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:#E24B4A;"></span>Failed</span>
+            <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:#EF9F27;"></span>No Data</span>
+          </div>
+          <div id="butterfly-chart" style="min-height:180px;"></div>
+        </div>
+
+        <div id="reg-empty" class="hidden" style="text-align:center;padding:16px;color:var(--text-2);font-size:13px;">
+          ✅ No regressions — all APIs from the previous day are present in this run
+        </div>
+      </div>
+    </div>
+
+    <!-- Dashboard health heatmap (single full-width, always visible when regression data exists) -->
+    <div id="heatmap-panel" class="panel hidden" style="margin-bottom: 20px;">
+      <div class="panel-header">
+        <h3 class="panel-title">Dashboard health heatmap</h3>
+      </div>
+      <div class="panel-body">
+        <div style="display:flex;gap:16px;margin-bottom:12px;font-size:12px;color:var(--text-2);">
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:12px;height:12px;border-radius:3px;background:#1D9E75;"></span>No change</span>
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:12px;height:12px;border-radius:3px;background:#EF9F27;"></span>Changed</span>
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:12px;height:12px;border-radius:3px;background:#E24B4A;"></span>Missing APIs</span>
+          <span style="display:flex;align-items:center;gap:5px;"><span style="width:12px;height:12px;border-radius:3px;background:#5890c0;"></span>New APIs</span>
+        </div>
+        <div id="heatmap-grid" style="overflow:auto;"></div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="chart-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <h3 class="panel-title">By module</h3>
+          <div class="legend">
+            <div class="legend-item"><span class="legend-swatch" style="background:#1D9E75"></span>Passed</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#EF9F27"></span>No Data</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#E24B4A"></span>Failed</div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="chart-wrap tall">
+            <canvas id="module-chart" role="img" aria-label="Stacked bar chart of APIs by module and status">Module breakdown chart</canvas>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h3 class="panel-title">Overall split</h3>
+        </div>
+        <div class="panel-body">
+          <div class="chart-wrap tall">
+            <canvas id="donut-chart" role="img" aria-label="Donut chart of pass/fail/no-data proportion">Overall pass/fail chart</canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Trend chart (only shown if >= 2 reports) -->
+    <div id="trend-panel" class="panel hidden">
+      <div class="panel-header">
+        <h3 class="panel-title">Trend over time</h3>
+        <span class="row-count" id="trend-count"></span>
+      </div>
+      <div class="panel-body">
+        <div class="legend">
+          <div class="legend-item"><span class="legend-swatch" style="background:#1D9E75"></span>Passed</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:#EF9F27"></span>No Data</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:#E24B4A"></span>Failed</div>
+        </div>
+        <div class="chart-wrap tall">
+          <canvas id="trend-chart" role="img" aria-label="Line chart of API counts over time">Trend chart</canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results panel -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="tabs" style="border-bottom: none; margin: 0;">
+          <button class="tab active" data-tab="PASSED">Passed <span class="tab-count" id="count-PASSED">0</span></button>
+          <button class="tab" data-tab="FAILED">Failed <span class="tab-count" id="count-FAILED">0</span></button>
+          <button class="tab" data-tab="NO_DATA">No Data <span class="tab-count" id="count-NO_DATA">0</span></button>
+        </div>
+        <span class="row-count" id="row-count">0 rows</span>
+      </div>
+
+      <!-- PASSED table -->
+      <div class="tab-panel active" data-panel="PASSED">
+        <div class="table-wrap">
+          <table class="data">
+            <thead>
+              <tr>
+                <th data-sort="module">Module</th>
+                <th data-sort="dashboard">Dashboard</th>
+                <th data-sort="tab">Tab</th>
+                <th data-sort="endpoint">Endpoint</th>
+                <th data-sort="method">Method</th>
+                <th data-sort="status" class="num">HTTP</th>
+                <th data-sort="apiKey">ApiKey</th>
+                <th data-sort="count" class="num">Count</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-PASSED"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- FAILED table -->
+      <div class="tab-panel" data-panel="FAILED">
+        <div class="table-wrap">
+          <table class="data">
+            <thead>
+              <tr>
+                <th data-sort="navigationPath">Location</th>
+                <th data-sort="endpoint">Endpoint</th>
+                <th data-sort="status" class="num">HTTP</th>
+                <th data-sort="failureType">Type</th>
+                <th data-sort="apiKey">ApiKey</th>
+                <th data-sort="failureReason">Failure Reason</th>
+                <th data-sort="errorMessage">Error Detail</th>
+                <th data-sort="reproSteps">Repro Steps</th>
+                <th>Screenshot</th>
+                <th style="width: 80px;">Detail</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-FAILED"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- NO_DATA table -->
+      <div class="tab-panel" data-panel="NO_DATA">
+        <div class="table-wrap">
+          <table class="data">
+            <thead>
+              <tr>
+                <th data-sort="module">Module</th>
+                <th data-sort="dashboard">Dashboard</th>
+                <th data-sort="tab">Tab</th>
+                <th data-sort="endpoint">Endpoint</th>
+                <th data-sort="method">Method</th>
+                <th data-sort="status" class="num">HTTP</th>
+                <th data-sort="apiKey">ApiKey</th>
+                <th style="width: 80px;">Detail</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-NO_DATA"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>  <!-- /dashboard -->
+</div>  <!-- /wrap -->
+
+<!-- Heatmap Drill-down Modal -->
+<div id="drilldown-overlay" class="drilldown-overlay hidden" onclick="closeDrilldown(event)">
+  <div class="drilldown-modal" onclick="event.stopPropagation()">
+    <div class="drilldown-header">
+      <div>
+        <h2 id="drilldown-title">Dashboard API Validation</h2>
+        <div class="drilldown-subtitle" id="drilldown-subtitle"></div>
+      </div>
+      <button class="drilldown-close" onclick="closeDrilldown()">&times;</button>
+    </div>
+    <div class="drilldown-summary" id="drilldown-summary"></div>
+    <div class="drilldown-body">
+      <table class="drilldown-table">
+        <thead id="drilldown-thead"></thead>
+        <tbody id="drilldown-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Global state
+// ─────────────────────────────────────────────────────────────────────────────
+const state = {
+  reports: [],        // [{ name, timestamp, rows }]  all loaded reports
+  activeReportIdx: -1, // which report is currently displayed
+  rows: [],           // current report's normalized rows
+  folderHandle: null, // File System Access API directory handle
+  activeTab: "PASSED",
+  sort: { key: "module", dir: "asc" },
+  filters: { module: "", dashboard: "", tab: "", status: "", search: "" },
+  charts: {},         // { module, donut, trend }
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Excel parsing — normalizes rows from all 4 data sheets into one list
+// ─────────────────────────────────────────────────────────────────────────────
+function parseWorkbook(workbook) {
+  const rows = [];
+  const readSheet = (sheetName, category) => {
+    const sheet = workbook.Sheets[sheetName];
+    if (!sheet) return;
+    const data = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+    for (const r of data) {
+      // Handle the "Info: No data" placeholder row
+      if (r.Info && !r.Module) continue;
+      rows.push({
+        category,
+        module:       String(r.Module ?? "").trim(),
+        dashboard:    String(r.Dashboard ?? "").trim(),
+        tab:          String(r.Tab ?? "").trim(),
+        endpoint:     String(r.Endpoint ?? "").trim(),
+        method:       String(r.Method ?? "").trim(),
+        status:       r.Status !== "" ? Number(r.Status) || r.Status : "",
+        apiKey:       String(r.ApiKey ?? "").trim(),
+        count:        r.Count !== "" ? (isNaN(Number(r.Count)) ? r.Count : Number(r.Count)) : "",
+        failureReason:  String(r.FailureReason ?? r["Failure Reason"] ?? r.Error ?? "").trim(),
+        failureType:    String(r.FailureType ?? "").trim(),
+        errorMessage:   String(r.ErrorDetail ?? r.ErrorMessage ?? r.Error ?? "").trim(),
+        navigationPath: String(r.Location ?? r.NavigationPath ?? [r.Module, r.Dashboard, r.Tab].filter(Boolean).join(" → ")).trim(),
+        reproSteps:       String(r.ReproSteps ?? r["Repro Steps"] ?? "").trim(),
+        screenshotId:     String(r.ScreenshotId ?? "").trim(),
+        screenshotBase64: String(r.Screenshot ?? "").trim(),
+        requestBody:      String(r.RequestBody ?? "").trim(),
+        preview:          String(r.Preview ?? r.FullPreview ?? "").trim(),
+      });
+    }
+  };
+  readSheet("PASSED_APIS",  "PASSED");
+  readSheet("FAILED_APIS",  "FAILED");
+  readSheet("NO_DATA_APIS", "NO_DATA");
+
+  // Merge full response bodies from ERROR_DETAIL when FAILED_APIS preview was truncated
+  const detailSheet = workbook.Sheets["ERROR_DETAIL"];
+  if (detailSheet) {
+    const details = XLSX.utils.sheet_to_json(detailSheet, { defval: "" });
+    const detailMap = new Map();
+    for (const d of details) {
+      if (d.Info && !d.Endpoint) continue;
+      const key = [
+        String(d.Endpoint ?? "").trim(),
+        String(d.ApiKey ?? "").trim(),
+        String(d.Location ?? d.Module ?? "").trim(),
+      ].join("|");
+      const full = String(d.FullPreview ?? d.Preview ?? "").trim();
+      if (full) detailMap.set(key, full);
+    }
+    for (const r of rows) {
+      if (r.category !== "FAILED") continue;
+      const key = [r.endpoint, r.apiKey, r.navigationPath || r.module].join("|");
+      const full = detailMap.get(key);
+      if (full && full.length > (r.preview || "").length) r.preview = full;
+    }
+  }
+
+  return rows;
+}
+
+// Extract Unix timestamp from filename like "SCRAII_Stage_Health_1776420992161.xlsx"
+function parseTimestamp(filename) {
+  const m = filename.match(/(\d{10,13})/);
+  if (!m) return null;
+  const n = parseInt(m[1], 10);
+  // If it's seconds (10 digits), convert to ms
+  return m[1].length === 10 ? n * 1000 : n;
+}
+
+function formatTimestamp(ts) {
+  if (!ts) return "";
+  const d = new Date(ts);
+  return d.toLocaleString(undefined, {
+    year: "numeric", month: "short", day: "numeric",
+    hour: "2-digit", minute: "2-digit"
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// File loading — 3 paths: folder handle, file input, drag-and-drop
+// ─────────────────────────────────────────────────────────────────────────────
+async function loadFromFolder() {
+  if (!window.showDirectoryPicker) {
+    alert("Your browser doesn't support 'Link folder' — use 'Upload file' instead. (Chrome/Edge support this feature.)");
+    return;
+  }
+  try {
+    const handle = await window.showDirectoryPicker({ mode: "read" });
+    state.folderHandle = handle;
+    await refreshFromFolder();
+  } catch (err) {
+    if (err.name !== "AbortError") console.error("Folder pick failed:", err);
+  }
+}
+
+async function refreshFromFolder() {
+  if (!state.folderHandle) return;
+  const reports = [];
+  for await (const entry of state.folderHandle.values()) {
+    if (entry.kind !== "file") continue;
+    if (!/\.(xlsx|xls)$/i.test(entry.name)) continue;
+    if (!/scraii_stage_health/i.test(entry.name)) continue;
+    const file = await entry.getFile();
+    reports.push({ file, name: entry.name, timestamp: parseTimestamp(entry.name) });
+  }
+  reports.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+  await ingestReports(reports);
+  document.getElementById("reload-btn").classList.remove("hidden");
+}
+
+async function loadFromFileInput(files) {
+  const reports = [];
+  for (const file of files) {
+    if (!/\.(xlsx|xls)$/i.test(file.name)) continue;
+    reports.push({ file, name: file.name, timestamp: parseTimestamp(file.name) });
+  }
+  reports.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+  await ingestReports(reports);
+}
+
+async function ingestReports(reportList) {
+  const loaded = [];
+  for (const r of reportList) {
+    try {
+      const buf = await r.file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      loaded.push({
+        name: r.name,
+        timestamp: r.timestamp,
+        rows: parseWorkbook(wb),
+      });
+    } catch (err) {
+      console.error("Failed to parse", r.name, err);
+    }
+  }
+  if (!loaded.length) {
+    alert("No valid SCRAII_Stage_Health_*.xlsx files found.");
+    return;
+  }
+  state.reports = loaded;
+  state.activeReportIdx = 0;  // newest first (already sorted)
+  activateReport(0);
+}
+
+function activateReport(idx) {
+  state.activeReportIdx = idx;
+  state.rows = state.reports[idx].rows;
+  showDashboard();
+  populateFilters();
+  populateReportSelector();
+  renderAll();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// UI show/hide
+// ─────────────────────────────────────────────────────────────────────────────
+function showDashboard() {
+  document.getElementById("empty-state").classList.add("hidden");
+  document.getElementById("dashboard").classList.remove("hidden");
+  const r = state.reports[state.activeReportIdx];
+  const ts = r.timestamp ? formatTimestamp(r.timestamp) : "(unknown timestamp)";
+  document.getElementById("subtitle").textContent = `${r.name} · ${ts}`;
+}
+
+function populateReportSelector() {
+  if (state.reports.length < 2) {
+    document.getElementById("history-bar").classList.add("hidden");
+    document.getElementById("trend-panel").classList.add("hidden");
+    return;
+  }
+  document.getElementById("history-bar").classList.remove("hidden");
+  document.getElementById("trend-panel").classList.remove("hidden");
+  document.getElementById("report-count").textContent = `${state.reports.length} reports loaded`;
+  const sel = document.getElementById("report-select");
+  sel.innerHTML = state.reports.map((r, i) => {
+    const ts = r.timestamp ? formatTimestamp(r.timestamp) : r.name;
+    const label = r.timestamp ? `${ts} — ${r.rows.length} APIs` : r.name;
+    return `<option value="${i}" ${i === state.activeReportIdx ? "selected" : ""}>${label}</option>`;
+  }).join("");
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Filter population
+// ─────────────────────────────────────────────────────────────────────────────
+function uniqueSorted(arr) {
+  return [...new Set(arr)]
+    .filter(v => v !== "" && v !== "—" && v !== "UNKNOWN" && v !== "unknown")
+    .sort();
+}
+
+const PLACEHOLDER_LABELS = new Set(["", "—", "UNKNOWN", "unknown"]);
+
+function isValidModuleName(v) {
+  const s = String(v ?? "").trim();
+  return s !== "" && !PLACEHOLDER_LABELS.has(s);
+}
+
+function isValidDashboardName(v) {
+  const s = String(v ?? "").trim();
+  return s !== "" && !PLACEHOLDER_LABELS.has(s);
+}
+
+/** Drop sidebar icon loads, page shells, and rows missing module/dashboard context. */
+function isTrackedApiRow(r) {
+  if (!isValidModuleName(r.module) || !isValidDashboardName(r.dashboard)) return false;
+  const ep = String(r.endpoint || "");
+  if (/\/assets\//i.test(ep)) return false;
+  if (/\.(svg|png|jpe?g|gif|webp|css|js|mjs|woff2?|ico)$/i.test(ep)) return false;
+  if (/^\/dashboard\//i.test(ep) && String(r.method || "").toUpperCase() === "GET") return false;
+  return true;
+}
+
+function dashboardsForModule(rows, mod) {
+  return uniqueSorted(
+    rows.filter(r => r.module === mod && isValidDashboardName(r.dashboard)).map(r => r.dashboard)
+  );
+}
+
+function populateFilters() {
+  const modules = uniqueSorted(state.rows.map(r => r.module));
+  const dashboards = uniqueSorted(state.rows.map(r => r.dashboard));
+  const tabs = uniqueSorted(state.rows.map(r => r.tab));
+
+  const setOptions = (id, values) => {
+    const sel = document.getElementById(id);
+    const current = sel.value;
+    const firstOpt = sel.options[0].outerHTML;
+    sel.innerHTML = firstOpt + values.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+    if (values.includes(current)) sel.value = current;
+  };
+  setOptions("f-module", modules);
+  setOptions("f-dashboard", dashboards);
+  setOptions("f-tab", tabs);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Filtering + sorting
+// ─────────────────────────────────────────────────────────────────────────────
+function applyFilters(rows) {
+  const f = state.filters;
+  const q = (f.search || "").toLowerCase();
+  // Globally ignored API keys
+  const IGNORED_KEYS = ["100410"];
+  return rows.filter(r => {
+    if (!isTrackedApiRow(r)) return false;
+    // Filter out ignored API keys globally
+    if (IGNORED_KEYS.includes(String(r.apiKey || ""))) return false;
+    if (f.module    && r.module    !== f.module)    return false;
+    if (f.dashboard && r.dashboard !== f.dashboard) return false;
+    if (f.tab       && r.tab       !== f.tab)       return false;
+    if (f.status    && r.category  !== f.status)    return false;
+    if (q) {
+      const hay = [r.endpoint, r.tab, r.dashboard, r.navigationPath, r.apiKey, r.failureType, r.failureReason, r.errorMessage, r.reproSteps, r.requestBody].join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function sortRows(rows) {
+  const { key, dir } = state.sort;
+  const mul = dir === "asc" ? 1 : -1;
+  return rows.slice().sort((a, b) => {
+    const av = a[key], bv = b[key];
+    if (typeof av === "number" && typeof bv === "number") return (av - bv) * mul;
+    return String(av).localeCompare(String(bv)) * mul;
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Rendering
+// ─────────────────────────────────────────────────────────────────────────────
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+
+function httpStatusBadge(status) {
+  const code = Number(status);
+  if (!code && code !== 0) return escapeHtml(status);
+  let cls = "ok";
+  if (code === 0 || code >= 500) cls = "fail";
+  else if (code >= 400) cls = "warn";
+  return `<span class="http-status ${cls}">${code}</span>`;
+}
+
+function resolveScreenshot(row) {
+  const id = row.screenshotId || "";
+  if (id && window.SCRAII_SCREENSHOTS && window.SCRAII_SCREENSHOTS[id]) {
+    return window.SCRAII_SCREENSHOTS[id];
+  }
+  return row.screenshotBase64 || "";
+}
+
+function screenshotFilename(row) {
+  const id = row.screenshotId || `fail_${Date.now()}`;
+  const ep = String(row.endpoint || "api").replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+  return `${id}_${ep || "api"}.png`;
+}
+
+function downloadScreenshotPng(b64, filename) {
+  if (!b64) return;
+  const link = document.createElement("a");
+  link.href = `data:image/png;base64,${b64}`;
+  link.download = filename || "failure_screenshot.png";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+function renderScreenshotCell(row) {
+  const shotB64 = resolveScreenshot(row);
+  if (!shotB64) return "—";
+  const shotId = row.screenshotId || "";
+  const fname = screenshotFilename(row);
+  return `<div class="fail-shot-wrap">
+    <img class="fail-shot" src="data:image/png;base64,${shotB64}" alt="Failure screenshot" title="Expand Detail to view full size" />
+    <button type="button" class="shot-download-btn" data-shot-id="${escapeHtml(shotId)}" data-fname="${escapeHtml(fname)}" title="Download PNG">⬇ PNG</button>
+  </div>`;
+}
+
+function renderExpandedScreenshot(row) {
+  const shotB64 = resolveScreenshot(row);
+  if (!shotB64) return "";
+  const shotId = row.screenshotId || "";
+  const fname = screenshotFilename(row);
+  return `<div>
+    <img class="fail-shot-lg" src="data:image/png;base64,${shotB64}" alt="Failure screenshot" />
+    <div class="shot-actions">
+      <button type="button" class="shot-download-btn" data-shot-id="${escapeHtml(shotId)}" data-fname="${escapeHtml(fname)}" title="Download PNG">⬇ Download PNG</button>
+    </div>
+  </div>`;
+}
+
+function failureTypeBadge(type) {
+  if (!type) return "—";
+  if (type === "AUTOMATION_GLITCH") {
+    return `<span class="failure-type glitch" title="Transient automation race — unlikely to reproduce manually">⚡ Glitch</span>`;
+  }
+  if (type === "REAL_FAILURE") {
+    return `<span class="failure-type real" title="Likely reproducible failure">Real</span>`;
+  }
+  return escapeHtml(type);
+}
+
+function renderKpis(filtered) {
+  const total = filtered.length;
+  const pass = filtered.filter(r => r.category === "PASSED").length;
+  const fail = filtered.filter(r => r.category === "FAILED").length;
+  const nodata = filtered.filter(r => r.category === "NO_DATA").length;
+  const pct = (n) => total ? ((n / total) * 100).toFixed(1) + "%" : "—";
+
+  document.getElementById("kpi-total").textContent = total.toLocaleString();
+  document.getElementById("kpi-passed").textContent = pass.toLocaleString();
+  document.getElementById("kpi-failed").textContent = fail.toLocaleString();
+  document.getElementById("kpi-nodata").textContent = nodata.toLocaleString();
+  document.getElementById("kpi-passed-pct").textContent = "· " + pct(pass);
+  document.getElementById("kpi-failed-pct").textContent = "· " + pct(fail);
+  document.getElementById("kpi-nodata-pct").textContent = "· " + pct(nodata);
+}
+
+function renderModuleChart(filtered) {
+  const ctx = document.getElementById("module-chart");
+  const modules = uniqueSorted(filtered.map(r => r.module));
+  const counts = { PASSED: [], FAILED: [], NO_DATA: [] };
+  modules.forEach(m => {
+    counts.PASSED .push(filtered.filter(r => r.module === m && r.category === "PASSED" ).length);
+    counts.NO_DATA.push(filtered.filter(r => r.module === m && r.category === "NO_DATA").length);
+    counts.FAILED .push(filtered.filter(r => r.module === m && r.category === "FAILED" ).length);
+  });
+
+  if (state.charts.module) state.charts.module.destroy();
+  state.charts.module = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: modules,
+      datasets: [
+        { label: "Passed",  data: counts.PASSED,  backgroundColor: "#1D9E75" },
+        { label: "No Data", data: counts.NO_DATA, backgroundColor: "#EF9F27" },
+        { label: "Failed",  data: counts.FAILED,  backgroundColor: "#E24B4A" },
+      ]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { stacked: true, grid: { color: "rgba(128,128,128,0.1)" } },
+        y: { stacked: true, grid: { display: false } },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { enabled: true, mode: "index" }
+      }
+    }
+  });
+}
+
+function renderDonutChart(filtered) {
+  const ctx = document.getElementById("donut-chart");
+  const pass = filtered.filter(r => r.category === "PASSED").length;
+  const fail = filtered.filter(r => r.category === "FAILED").length;
+  const nodata = filtered.filter(r => r.category === "NO_DATA").length;
+
+  if (state.charts.donut) state.charts.donut.destroy();
+  state.charts.donut = new Chart(ctx, {
+    type: "doughnut",
+    data: {
+      labels: ["Passed", "No Data", "Failed"],
+      datasets: [{
+        data: [pass, nodata, fail],
+        backgroundColor: ["#1D9E75", "#EF9F27", "#E24B4A"],
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: "65%",
+      plugins: {
+        legend: { display: true, position: "bottom", labels: { boxWidth: 10, padding: 12, font: { size: 12 } } },
+        tooltip: { enabled: true }
+      }
+    }
+  });
+}
+
+function renderTrendChart() {
+  if (state.reports.length < 2) return;
+  const ctx = document.getElementById("trend-chart");
+  // Sort reports oldest → newest for the trend line
+  const sorted = state.reports.slice().sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+  const labels = sorted.map(r => r.timestamp ? formatTimestamp(r.timestamp) : r.name);
+  const pass = sorted.map(r => r.rows.filter(x => x.category === "PASSED").length);
+  const fail = sorted.map(r => r.rows.filter(x => x.category === "FAILED").length);
+  const nodata = sorted.map(r => r.rows.filter(x => x.category === "NO_DATA").length);
+
+  document.getElementById("trend-count").textContent = `${sorted.length} reports`;
+
+  if (state.charts.trend) state.charts.trend.destroy();
+  state.charts.trend = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        { label: "Passed",  data: pass,   borderColor: "#1D9E75", backgroundColor: "#1D9E75", tension: 0.3, pointRadius: 4 },
+        { label: "No Data", data: nodata, borderColor: "#EF9F27", backgroundColor: "#EF9F27", tension: 0.3, pointRadius: 4, borderDash: [4, 4] },
+        { label: "Failed",  data: fail,   borderColor: "#E24B4A", backgroundColor: "#E24B4A", tension: 0.3, pointRadius: 4 },
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { grid: { display: false } },
+        y: { beginAtZero: true, grid: { color: "rgba(128,128,128,0.1)" } },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { enabled: true, mode: "index", intersect: false }
+      }
+    }
+  });
+}
+
+function renderTable(category, rows) {
+  const tbody = document.getElementById(`tbody-${category}`);
+  const data = sortRows(rows);
+
+  if (category === "PASSED") {
+    tbody.innerHTML = data.map(r => `
+      <tr>
+        <td>${escapeHtml(r.module)}</td>
+        <td>${escapeHtml(r.dashboard)}</td>
+        <td class="truncate" title="${escapeHtml(r.tab)}">${escapeHtml(r.tab)}</td>
+        <td class="mono truncate" title="${escapeHtml(r.endpoint)}">${escapeHtml(r.endpoint)}</td>
+        <td>${escapeHtml(r.method)}</td>
+        <td class="num">${escapeHtml(r.status)}</td>
+        <td class="mono">${escapeHtml(r.apiKey)}</td>
+        <td class="num">${r.count === "" ? "—" : Number(r.count).toLocaleString()}</td>
+      </tr>`).join("");
+  } else if (category === "FAILED") {
+    tbody.innerHTML = data.map((r, i) => {
+      const shotB64 = resolveScreenshot(r);
+      return `
+      <tr data-detail-row="${i}">
+        <td class="truncate" title="${escapeHtml(r.navigationPath || r.dashboard)}">${escapeHtml(r.navigationPath || [r.module, r.dashboard, r.tab].filter(x => x && x !== "—").join(" → ") || "—")}</td>
+        <td class="mono truncate" title="${escapeHtml(r.endpoint)}">${escapeHtml(r.endpoint)}</td>
+        <td class="num">${httpStatusBadge(r.status)}</td>
+        <td>${failureTypeBadge(r.failureType)}</td>
+        <td class="mono truncate" title="${escapeHtml(r.apiKey)}">${escapeHtml(r.apiKey || "—")}</td>
+        <td class="truncate fail-reason" title="${escapeHtml(r.failureReason)}">${escapeHtml(r.failureReason || "—")}</td>
+        <td class="truncate mono" title="${escapeHtml(r.errorMessage)}">${escapeHtml(r.errorMessage || "—")}</td>
+        <td class="truncate" title="${escapeHtml(r.reproSteps)}">${escapeHtml((r.reproSteps || "—").split("\n")[0])}</td>
+        <td>${renderScreenshotCell(r)}</td>
+        <td>${(r.preview || r.reproSteps || shotB64 || r.requestBody || r.apiKey) ? `<button class="expand-btn" data-idx="${i}" data-cat="FAILED">▼ Show</button>` : ""}</td>
+      </tr>`;
+    }).join("");
+  } else if (category === "NO_DATA") {
+    tbody.innerHTML = data.map((r, i) => `
+      <tr data-detail-row="${i}">
+        <td>${escapeHtml(r.module)}</td>
+        <td>${escapeHtml(r.dashboard)}</td>
+        <td class="truncate" title="${escapeHtml(r.tab)}">${escapeHtml(r.tab)}</td>
+        <td class="mono truncate" title="${escapeHtml(r.endpoint)}">${escapeHtml(r.endpoint)}</td>
+        <td>${escapeHtml(r.method)}</td>
+        <td class="num">${escapeHtml(r.status)}</td>
+        <td class="mono">${escapeHtml(r.apiKey)}</td>
+        <td>${r.preview ? `<button class="expand-btn" data-idx="${i}" data-cat="NO_DATA">▼ Show</button>` : ""}</td>
+      </tr>`).join("");
+  }
+
+  // Stash sorted rows on tbody for expand button use
+  tbody.__sortedRows = data;
+}
+
+function renderCounts(filtered) {
+  ["PASSED", "FAILED", "NO_DATA"].forEach(cat => {
+    const n = filtered.filter(r => r.category === cat).length;
+    document.getElementById(`count-${cat}`).textContent = n.toLocaleString();
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Regression comparison — compare current report vs previous report
+// Identifies: missing APIs (regression), new APIs, changed status
+// ─────────────────────────────────────────────────────────────────────────────
+function apiSignature(r) {
+  return [r.module, r.dashboard, r.tab, r.endpoint, r.method].join("|");
+}
+
+/**
+ * Find the previous DAY's report (not just previous run).
+ * Groups reports by calendar date, finds the most recent report
+ * from a different day than the current report.
+ */
+function findPreviousDayReport(reports, currentIdx) {
+  const current = reports[currentIdx];
+  if (!current.timestamp) return null;
+
+  const currentDate = new Date(current.timestamp);
+  const currentDay = `${currentDate.getFullYear()}-${currentDate.getMonth()}-${currentDate.getDate()}`;
+
+  // Reports are sorted newest-first. Find the first report from a DIFFERENT day.
+  for (let i = currentIdx + 1; i < reports.length; i++) {
+    if (!reports[i].timestamp) continue;
+    const d = new Date(reports[i].timestamp);
+    const day = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    if (day !== currentDay) return reports[i];
+  }
+  return null;
+}
+
+// Regression filter state
+const regFilters = { module: "", dashboard: "", dateIdx: "" };
+
+function renderRegression() {
+  const panel = document.getElementById("regression-panel");
+  const cardsEl = document.getElementById("reg-cards");
+  const tbodyEl = document.getElementById("reg-tbody");
+  const tableWrap = document.getElementById("reg-table-wrap");
+  const emptyEl = document.getElementById("reg-empty");
+
+  if (state.reports.length < 2) {
+    panel.classList.add("hidden");
+    return;
+  }
+
+  const current = state.reports[state.activeReportIdx];
+
+  // Populate date filter with available report dates (grouped by day)
+  const dateSel = document.getElementById("reg-f-date");
+  const prevDateVal = dateSel.value;
+  const dateOptions = [];
+  const seenDays = new Set();
+  const currentDate = current.timestamp ? new Date(current.timestamp) : null;
+  const currentDay = currentDate
+    ? `${currentDate.getFullYear()}-${String(currentDate.getMonth()+1).padStart(2,'0')}-${String(currentDate.getDate()).padStart(2,'0')}`
+    : null;
+
+  for (let i = 0; i < state.reports.length; i++) {
+    if (i === state.activeReportIdx) continue;
+    const r = state.reports[i];
+    if (!r.timestamp) continue;
+    const d = new Date(r.timestamp);
+    const dayKey = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    if (seenDays.has(dayKey)) continue;
+    seenDays.add(dayKey);
+    const label = d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    const isPrevDay = dayKey !== currentDay;
+    dateOptions.push({ idx: i, label: `${label} (${r.rows.length} APIs)`, dayKey, isPrevDay });
+  }
+
+  dateSel.innerHTML = '<option value="">Previous day (auto)</option>' +
+    dateOptions.map(o => `<option value="${o.idx}">${o.label}</option>`).join("");
+  if (prevDateVal && dateOptions.some(o => String(o.idx) === prevDateVal)) dateSel.value = prevDateVal;
+
+  // Determine which report to compare against
+  let previous = null;
+  if (regFilters.dateIdx !== "") {
+    const idx = parseInt(regFilters.dateIdx, 10);
+    if (idx >= 0 && idx < state.reports.length) previous = state.reports[idx];
+  }
+  if (!previous) {
+    previous = findPreviousDayReport(state.reports, state.activeReportIdx);
+  }
+  if (!previous) {
+    const fallbackIdx = state.activeReportIdx + 1;
+    if (fallbackIdx < state.reports.length) previous = state.reports[fallbackIdx];
+  }
+  if (!previous) {
+    panel.classList.add("hidden");
+    return;
+  }
+
+  renderRegressionWithPrev(current, previous, panel, cardsEl, tbodyEl, tableWrap, emptyEl);
+}
+
+function renderRegressionWithPrev(current, previous, panel, cardsEl, tbodyEl, tableWrap, emptyEl) {
+  panel.classList.remove("hidden");
+  const prevLabel = previous.timestamp ? formatTimestamp(previous.timestamp) : previous.name;
+  document.getElementById("reg-compare-label").textContent = `vs ${prevLabel}`;
+
+  // Populate regression filter dropdowns
+  const allModules = uniqueSorted([...current.rows.map(r => r.module), ...previous.rows.map(r => r.module)]);
+  const allDashboards = uniqueSorted([...current.rows.map(r => r.dashboard), ...previous.rows.map(r => r.dashboard)]);
+
+  const regModSel = document.getElementById("reg-f-module");
+  const regDashSel = document.getElementById("reg-f-dashboard");
+  const curModVal = regModSel.value;
+  const curDashVal = regDashSel.value;
+
+  regModSel.innerHTML = '<option value="">All Modules</option>' +
+    allModules.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
+  regDashSel.innerHTML = '<option value="">All Dashboards</option>' +
+    allDashboards.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
+
+  if (allModules.includes(curModVal)) regModSel.value = curModVal;
+  if (allDashboards.includes(curDashVal)) regDashSel.value = curDashVal;
+
+  // Apply regression filters
+  const IGNORED_KEYS = ["100410"];
+  const filterRow = (r) => {
+    if (!isTrackedApiRow(r)) return false;
+    if (IGNORED_KEYS.includes(String(r.apiKey || ""))) return false;
+    if (regFilters.module && r.module !== regFilters.module) return false;
+    if (regFilters.dashboard && r.dashboard !== regFilters.dashboard) return false;
+    return true;
+  };
+
+  const filteredCurrentRows = current.rows.filter(filterRow);
+  const filteredPrevRows = previous.rows.filter(filterRow);
+
+  // Build signature sets from filtered rows
+  const currentSigs = new Map();
+  const prevSigs = new Map();
+
+  for (const r of filteredCurrentRows) {
+    const sig = apiSignature(r);
+    if (!currentSigs.has(sig)) currentSigs.set(sig, r);
+  }
+  for (const r of filteredPrevRows) {
+    const sig = apiSignature(r);
+    if (!prevSigs.has(sig)) prevSigs.set(sig, r);
+  }
+
+  // Find differences — ONLY within the same module (FRM vs FRM, Inventory vs Inventory).
+  // Skip modules not scanned in the current run; never compare UNKNOWN placeholders.
+  const currentModules = new Set(
+    filteredCurrentRows.filter(r => isValidModuleName(r.module)).map(r => r.module)
+  );
+  const missing = [];
+  const newApis = [];
+  const changed = [];
+
+  for (const [sig, prevRow] of prevSigs) {
+    if (!isValidModuleName(prevRow.module) || !isValidDashboardName(prevRow.dashboard)) continue;
+    if (!currentModules.has(prevRow.module)) continue;
+    if (!currentSigs.has(sig)) {
+      missing.push(prevRow);
+    } else {
+      const curRow = currentSigs.get(sig);
+      if (curRow.module !== prevRow.module) continue;
+      if (curRow.dashboard !== prevRow.dashboard) continue;
+      if (curRow.category !== prevRow.category) {
+        changed.push({ current: curRow, previous: prevRow });
+      }
+    }
+  }
+  for (const [sig, curRow] of currentSigs) {
+    if (!isValidModuleName(curRow.module) || !isValidDashboardName(curRow.dashboard)) continue;
+    if (!prevSigs.has(sig)) {
+      newApis.push(curRow);
+    } else {
+      const prevRow = prevSigs.get(sig);
+      if (prevRow.module !== curRow.module || prevRow.dashboard !== curRow.dashboard) continue;
+      // sig collision across modules should not happen, but guard anyway
+    }
+  }
+
+  // Render KPI cards
+  const hasIssues = missing.length > 0 || changed.length > 0;
+  cardsEl.innerHTML = `
+    <div class="reg-card" style="background: ${missing.length > 0 ? 'var(--fail-bg)' : 'var(--surface)'}; border: 0.5px solid ${missing.length > 0 ? 'var(--fail)' : 'var(--border)'};">
+      <div class="reg-icon">🔴</div>
+      <div>
+        <div class="reg-val" style="color: ${missing.length > 0 ? 'var(--fail)' : 'var(--text)'};">${missing.length}</div>
+        <div class="reg-label">Missing APIs (regression)</div>
+      </div>
+    </div>
+    <div class="reg-card" style="background: ${changed.length > 0 ? 'var(--warn-bg)' : 'var(--surface)'}; border: 0.5px solid ${changed.length > 0 ? 'var(--warn)' : 'var(--border)'};">
+      <div class="reg-icon">🟡</div>
+      <div>
+        <div class="reg-val" style="color: ${changed.length > 0 ? 'var(--warn)' : 'var(--text)'};">${changed.length}</div>
+        <div class="reg-label">Changed status</div>
+      </div>
+    </div>
+    <div class="reg-card" style="background: var(--surface); border: 0.5px solid var(--border);">
+      <div class="reg-icon">🔵</div>
+      <div>
+        <div class="reg-val" style="color: var(--accent);">${newApis.length}</div>
+        <div class="reg-label">New APIs (added coverage)</div>
+      </div>
+    </div>
+    <div class="reg-card" style="background: var(--surface); border: 0.5px solid var(--border);">
+      <div class="reg-icon">📊</div>
+      <div>
+        <div class="reg-val">${currentSigs.size} / ${prevSigs.size}</div>
+        <div class="reg-label">Current / Previous total</div>
+      </div>
+    </div>`;
+
+  // ── Butterfly chart + Heatmap grid (module-scoped) ──
+  const chartModules = uniqueSorted([
+    ...filteredCurrentRows.map(r => r.module),
+    ...filteredPrevRows.map(r => r.module),
+  ]).filter(isValidModuleName);
+  renderButterflyChart(filteredCurrentRows, filteredPrevRows, chartModules);
+  renderHeatmapGrid(currentSigs, prevSigs, filteredCurrentRows, filteredPrevRows, missing, changed, newApis);
+
+  // Render regression table (removed — replaced by full-width heatmap)
+  if (!hasIssues && newApis.length === 0) {
+    if (tableWrap) tableWrap.classList.add("hidden");
+    if (emptyEl) emptyEl.classList.remove("hidden");
+    return;
+  }
+
+  if (emptyEl) emptyEl.classList.add("hidden");
+  if (tableWrap) tableWrap.classList.remove("hidden");
+
+  let html = "";
+
+  for (const r of missing) {
+    html += `<tr>
+      <td><span class="status-badge fail">MISSING</span></td>
+      <td style="color:var(--fail);font-weight:500;">${escapeHtml(r.module)}</td>
+      <td>${escapeHtml(r.dashboard)}</td>
+      <td class="truncate" title="${escapeHtml(r.tab)}">${escapeHtml(r.tab)}</td>
+      <td style="font-family:monospace;font-size:11px;">${escapeHtml(r.endpoint)}</td>
+      <td>${escapeHtml(r.method)}</td>
+      <td class="mono" style="font-size:11px;">${escapeHtml(r.apiKey || "—")}</td>
+      <td style="color:var(--fail);">Was ${r.category} in prev run, absent now</td>
+    </tr>`;
+  }
+
+  for (const c of changed) {
+    html += `<tr>
+      <td><span class="status-badge warn">CHANGED</span></td>
+      <td style="color:var(--warn-text);font-weight:500;">${escapeHtml(c.current.module)}</td>
+      <td>${escapeHtml(c.current.dashboard)}</td>
+      <td class="truncate" title="${escapeHtml(c.current.tab)}">${escapeHtml(c.current.tab)}</td>
+      <td style="font-family:monospace;font-size:11px;">${escapeHtml(c.current.endpoint)}</td>
+      <td>${escapeHtml(c.current.method)}</td>
+      <td class="mono" style="font-size:11px;">${escapeHtml(c.current.apiKey || "—")}</td>
+      <td>${c.previous.category} → ${c.current.category}</td>
+    </tr>`;
+  }
+
+  for (const r of newApis) {
+    html += `<tr>
+      <td><span class="status-badge" style="background:var(--accent-2);color:var(--accent);">NEW</span></td>
+      <td style="color:var(--accent);font-weight:500;">${escapeHtml(r.module)}</td>
+      <td>${escapeHtml(r.dashboard)}</td>
+      <td class="truncate" title="${escapeHtml(r.tab)}">${escapeHtml(r.tab)}</td>
+      <td style="font-family:monospace;font-size:11px;">${escapeHtml(r.endpoint)}</td>
+      <td>${escapeHtml(r.method)}</td>
+      <td class="mono" style="font-size:11px;">${escapeHtml(r.apiKey || "—")}</td>
+      <td style="color:var(--accent);">New in this run (${r.category})</td>
+    </tr>`;
+  }
+
+  if (tbodyEl) tbodyEl.innerHTML = html;
+}
+
+/**
+ * Butterfly/tornado chart: Previous day on left, Current on right, per module.
+ * Pure HTML/CSS — no canvas needed.
+ */
+function renderButterflyChart(currentRows, prevRows, modules) {
+  const el = document.getElementById("butterfly-chart");
+  if (!el || modules.length === 0) { if (el) el.innerHTML = '<div style="color:var(--text-3);font-size:12px;text-align:center;padding:20px;">No data</div>'; return; }
+
+  const countBy = (rows, mod, cat) => rows.filter(r => r.module === mod && r.category === cat).length;
+  const maxCount = Math.max(1, ...modules.flatMap(m => [
+    countBy(currentRows, m, "PASSED") + countBy(currentRows, m, "FAILED") + countBy(currentRows, m, "NO_DATA"),
+    countBy(prevRows, m, "PASSED") + countBy(prevRows, m, "FAILED") + countBy(prevRows, m, "NO_DATA"),
+  ]));
+
+  let html = '';
+  for (const mod of modules) {
+    const prevP = countBy(prevRows, mod, "PASSED"), prevF = countBy(prevRows, mod, "FAILED"), prevN = countBy(prevRows, mod, "NO_DATA");
+    const curP = countBy(currentRows, mod, "PASSED"), curF = countBy(currentRows, mod, "FAILED"), curN = countBy(currentRows, mod, "NO_DATA");
+    const prevTotal = prevP + prevF + prevN, curTotal = curP + curF + curN;
+    const prevW = Math.round((prevTotal / maxCount) * 100), curW = Math.round((curTotal / maxCount) * 100);
+    const diff = curTotal - prevTotal;
+    const diffColor = diff > 0 ? 'var(--pass)' : diff < 0 ? 'var(--fail)' : 'var(--text-3)';
+    const diffText = diff > 0 ? `+${diff}` : diff < 0 ? `${diff}` : '=';
+
+    html += `<div style="display:grid;grid-template-columns:1fr 80px 1fr;align-items:center;gap:4px;margin-bottom:6px;">
+      <div style="display:flex;justify-content:flex-end;align-items:center;gap:2px;">
+        <span style="font-size:10px;color:var(--text-3);min-width:24px;text-align:right;">${prevTotal}</span>
+        <div style="display:flex;height:20px;width:${prevW}%;min-width:2px;justify-content:flex-end;">
+          ${prevF > 0 ? `<div style="width:${Math.round(prevF/prevTotal*100)}%;background:rgba(226,75,74,0.4);border-radius:2px 0 0 2px;min-width:2px;"></div>` : ''}
+          ${prevN > 0 ? `<div style="width:${Math.round(prevN/prevTotal*100)}%;background:rgba(239,159,39,0.4);min-width:2px;"></div>` : ''}
+          <div style="flex:1;background:rgba(29,158,117,0.4);border-radius:${prevF > 0 || prevN > 0 ? '0' : '2px'} 2px 2px ${prevF > 0 || prevN > 0 ? '0' : '2px'};min-width:2px;"></div>
+        </div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:11px;font-weight:500;color:var(--text);line-height:1.2;">${escapeHtml(mod)}</div>
+        <div style="font-size:10px;color:${diffColor};font-weight:500;">${diffText}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:2px;">
+        <div style="display:flex;height:20px;width:${curW}%;min-width:2px;">
+          <div style="flex:1;background:#1D9E75;border-radius:2px 0 0 2px;min-width:2px;"></div>
+          ${curN > 0 ? `<div style="width:${Math.round(curN/curTotal*100)}%;background:#EF9F27;min-width:2px;"></div>` : ''}
+          ${curF > 0 ? `<div style="width:${Math.round(curF/curTotal*100)}%;background:#E24B4A;border-radius:0 2px 2px 0;min-width:2px;"></div>` : ''}
+        </div>
+        <span style="font-size:10px;color:var(--text-3);min-width:24px;">${curTotal}</span>
+      </div>
+    </div>`;
+  }
+  el.innerHTML = html;
+}
+
+/**
+ * Heatmap grid — one block per module; columns are that module's dashboards only.
+ * Compares Inventory vs Inventory, FRM vs FRM (never cross-module).
+ */
+function renderHeatmapGrid(currentSigs, prevSigs, filteredCurrentRows, filteredPrevRows, missing, changed, newApis) {
+  const el = document.getElementById("heatmap-grid");
+  if (!el) return;
+
+  const modules = uniqueSorted([
+    ...filteredCurrentRows.map(r => r.module),
+    ...filteredPrevRows.map(r => r.module),
+  ]).filter(isValidModuleName);
+
+  if (modules.length === 0) {
+    el.innerHTML = '<div style="color:var(--text-3);font-size:12px;text-align:center;padding:20px;">No data</div>';
+    return;
+  }
+
+  const truncate = (s, len) => s.length > len ? s.substring(0, len) + "…" : s;
+  let html = "";
+
+  for (const mod of modules) {
+    const dashboards = dashboardsForModule(
+      [...filteredCurrentRows, ...filteredPrevRows].filter(r => r.module === mod),
+      mod
+    );
+    if (dashboards.length === 0) continue;
+
+    html += `<div class="heatmap-module-block" style="margin-bottom:16px;">
+      <div style="font-size:12px;font-weight:600;color:var(--text-2);margin-bottom:6px;">${escapeHtml(mod)}</div>
+      <table style="width:100%;border-collapse:separate;border-spacing:3px;font-size:11px;">
+        <tr><td style="min-width:80px;"></td>`;
+
+    for (const dash of dashboards) {
+      html += `<td style="text-align:center;color:var(--text-3);font-size:10px;padding:2px 4px;max-width:90px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;" title="${escapeHtml(dash)}">${escapeHtml(truncate(dash, 14))}</td>`;
+    }
+    html += '</tr><tr><td style="color:var(--text-3);font-size:10px;padding-right:8px;">Dashboards</td>';
+
+    for (const dash of dashboards) {
+      const mCount = missing.filter(r => r.module === mod && r.dashboard === dash).length;
+      const cCount = changed.filter(c => c.current.module === mod && c.current.dashboard === dash).length;
+      const nCount = newApis.filter(r => r.module === mod && r.dashboard === dash).length;
+      const curCount = filteredCurrentRows.filter(r => r.module === mod && r.dashboard === dash).length;
+      const prevCount = filteredPrevRows.filter(r => r.module === mod && r.dashboard === dash).length;
+      const total = curCount + prevCount;
+
+      if (total === 0) {
+        html += '<td style="background:var(--surface-2);border-radius:3px;height:28px;"></td>';
+        continue;
+      }
+
+      let bg, textColor, label;
+      if (mCount > 0) {
+        bg = "#E24B4A"; textColor = "#fff"; label = `-${mCount}`;
+      } else if (cCount > 0) {
+        bg = "#EF9F27"; textColor = "#fff"; label = `~${cCount}`;
+      } else if (nCount > 0) {
+        bg = "#5890c0"; textColor = "#fff"; label = `+${nCount}`;
+      } else {
+        bg = "#1D9E75"; textColor = "#fff"; label = `${curCount}`;
+      }
+
+      const isActive = regFilters.module === mod && regFilters.dashboard === dash;
+      const border = isActive ? "2px solid var(--text)" : "none";
+      const opacity = mCount > 0 ? 0.85 : 0.65;
+
+      html += `<td style="background:${bg};opacity:${opacity};border-radius:3px;height:28px;text-align:center;color:${textColor};font-size:10px;font-weight:500;cursor:pointer;border:${border};transition:opacity 0.15s;" title="${escapeHtml(mod)} → ${escapeHtml(dash)}" onclick="showDashboardDrilldown('${escapeHtml(mod)}','${escapeHtml(dash)}')" onmouseenter="this.style.opacity='1'" onmouseleave="this.style.opacity='${opacity}'">${label}</td>`;
+    }
+
+    html += "</tr></table></div>";
+  }
+
+  el.innerHTML = html || '<div style="color:var(--text-3);font-size:12px;text-align:center;padding:20px;">No data</div>';
+  const heatPanel = document.getElementById("heatmap-panel");
+  if (heatPanel) heatPanel.classList.remove("hidden");
+}
+
+/**
+ * Click handler for heatmap cells — sets module + dashboard filters.
+ * Clicking same cell again clears both filters (toggle).
+ */
+function filterByHeatmapCell(mod, dash) {
+  const modSel = document.getElementById("reg-f-module");
+  const dashSel = document.getElementById("reg-f-dashboard");
+  
+  if (regFilters.module === mod && regFilters.dashboard === dash) {
+    // Toggle off
+    regFilters.module = "";
+    regFilters.dashboard = "";
+    modSel.value = "";
+    dashSel.value = "";
+  } else {
+    regFilters.module = mod;
+    regFilters.dashboard = dash;
+    modSel.value = mod;
+    dashSel.value = dash;
+  }
+  renderRegression();
+}
+
+/**
+ * Dashboard Drill-down — shows full API history for a specific dashboard.
+ * Compares current run's APIs against ALL loaded reports.
+ * Missing APIs flagged as CRITICAL BUG (red).
+ */
+function showDashboardDrilldown(mod, dash) {
+  // Also set the regression filter for context
+  filterByHeatmapCell(mod, dash);
+
+  const overlay = document.getElementById("drilldown-overlay");
+  const titleEl = document.getElementById("drilldown-title");
+  const subtitleEl = document.getElementById("drilldown-subtitle");
+  const summaryEl = document.getElementById("drilldown-summary");
+  const theadEl = document.getElementById("drilldown-thead");
+  const tbodyEl = document.getElementById("drilldown-tbody");
+
+  if (!overlay || !titleEl || !summaryEl || !theadEl || !tbodyEl) return;
+
+  titleEl.textContent = `${dash} — API Validation`;
+  subtitleEl.textContent = `Module: ${mod}`;
+
+  // Collect ALL reports sorted by date (oldest → newest)
+  const sorted = state.reports.slice().sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+  const currentReport = state.reports[state.activeReportIdx];
+  const currentTs = currentReport.timestamp;
+
+  // Find the previous day's report
+  let previousReport = null;
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    if (sorted[i] !== currentReport) {
+      previousReport = sorted[i];
+      break;
+    }
+  }
+
+  // Ignored API keys (filtered out globally)
+  const IGNORED_API_KEYS = ["100410"];
+
+  // Build API signature map across ALL reports
+  // Key: "METHOD endpoint apiKey" — each unique combo is a separate row
+  const apiMap = {};
+
+  for (const report of sorted) {
+    const rows = report.rows.filter(r =>
+      r.module === mod && r.dashboard === dash && isTrackedApiRow(r)
+    );
+    const ts = report.timestamp;
+    const isCurrent = report === currentReport;
+    const isPrev = report === previousReport;
+
+    for (const row of rows) {
+      const key = row.apiKey || row.capturedKeys || "";
+      if (IGNORED_API_KEYS.includes(String(key))) continue;
+      const sig = `${row.method} ${row.endpoint} ${key}`;
+      if (!apiMap[sig]) {
+        apiMap[sig] = {
+          endpoint: row.endpoint,
+          method: row.method,
+          apiKey: key,
+          tab: row.tab || "—",
+          dates: [],
+          currentStatus: null,
+          currentCount: null,
+          currentFailureReason: null,
+          currentFailureType: null,
+          currentNavigationPath: null,
+          currentReproSteps: null,
+          prevStatus: null,
+          prevCount: null,
+        };
+      }
+      apiMap[sig].dates.push({
+        ts, status: row.category, count: row.count,
+        http: row.status, isCurrent, isPrev,
+      });
+      if (isCurrent) {
+        apiMap[sig].currentStatus = row.category;
+        apiMap[sig].currentCount = row.count;
+        if (row.category === "FAILED") {
+          apiMap[sig].currentFailureReason = row.failureReason || row.errorMessage || null;
+          apiMap[sig].currentFailureType = row.failureType || null;
+          apiMap[sig].currentNavigationPath = row.navigationPath || null;
+          apiMap[sig].currentReproSteps = row.reproSteps || null;
+        }
+      }
+      if (isPrev) {
+        apiMap[sig].prevStatus = row.category;
+        apiMap[sig].prevCount = row.count;
+      }
+    }
+  }
+
+  // Add "MISSING" entries for APIs in previous but not in current
+  // ONLY if this dashboard was actually scanned in the current run
+  const currentHasDashboard = currentReport.rows.some(
+    r => r.module === mod && r.dashboard === dash && isTrackedApiRow(r)
+  );
+  if (previousReport && currentHasDashboard) {
+    const prevRows = previousReport.rows.filter(r =>
+      r.module === mod && r.dashboard === dash && isTrackedApiRow(r)
+    );
+    for (const row of prevRows) {
+      const key = row.apiKey || row.capturedKeys || "";
+      if (IGNORED_API_KEYS.includes(String(key))) continue;
+      const sig = `${row.method} ${row.endpoint} ${key}`;
+      if (!apiMap[sig]) {
+        apiMap[sig] = {
+          endpoint: row.endpoint, method: row.method, apiKey: key, tab: row.tab || "—",
+          dates: [], currentStatus: null, currentCount: null,
+          prevStatus: row.category, prevCount: row.count,
+        };
+      }
+      if (apiMap[sig].currentStatus === null) {
+        apiMap[sig].currentStatus = "MISSING";
+      }
+    }
+  }
+
+  const apis = Object.values(apiMap);
+  const missingCount = apis.filter(a => a.currentStatus === "MISSING").length;
+  const passedCount = apis.filter(a => a.currentStatus === "PASSED").length;
+  const failedCount = apis.filter(a => a.currentStatus === "FAILED").length;
+  const noDataCount = apis.filter(a => a.currentStatus === "NO_DATA").length;
+  const newCount = apis.filter(a => a.currentStatus !== null && a.currentStatus !== "MISSING" && a.prevStatus === null).length;
+
+  // Summary badges
+  summaryEl.innerHTML = `
+    <div class="drilldown-badge ok">✅ Passed: ${passedCount}</div>
+    ${failedCount > 0 ? `<div class="drilldown-badge critical">❌ Failed: ${failedCount}</div>` : ''}
+    ${noDataCount > 0 ? `<div class="drilldown-badge changed">⚠ No Data: ${noDataCount}</div>` : ''}
+    ${missingCount > 0 ? `<div class="drilldown-badge critical">🚨 CRITICAL — Missing APIs: ${missingCount}</div>` : ''}
+    ${newCount > 0 ? `<div class="drilldown-badge newapi">🆕 New APIs: ${newCount}</div>` : ''}
+    <div class="drilldown-badge ok" style="margin-left:auto;background:var(--surface-2);color:var(--text-2);">Total: ${apis.length} endpoints</div>
+  `;
+
+  // Build date columns from all reports
+  const dateLabels = sorted.map(r => ({
+    ts: r.timestamp,
+    label: r.timestamp ? new Date(r.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '?',
+    isCurrent: r === currentReport,
+  }));
+
+  // Table header
+  let thead = '<tr>';
+  thead += '<th>Status</th>';
+  thead += '<th>Endpoint</th>';
+  thead += '<th>Method</th>';
+  thead += '<th>API Key</th>';
+  thead += '<th>Tab</th>';
+  thead += '<th>Previous Day</th>';
+  thead += '<th>Current Day</th>';
+  thead += '<th>History</th>';
+  thead += '</tr>';
+  theadEl.innerHTML = thead;
+
+  // Sort: MISSING first (critical bugs at top), then FAILED, NO_DATA, NEW, PASSED
+  const statusOrder = { MISSING: 0, FAILED: 1, NO_DATA: 2, PASSED: 3 };
+  apis.sort((a, b) => {
+    const aNew = a.prevStatus === null && a.currentStatus !== "MISSING" ? 2.5 : statusOrder[a.currentStatus] ?? 4;
+    const bNew = b.prevStatus === null && b.currentStatus !== "MISSING" ? 2.5 : statusOrder[b.currentStatus] ?? 4;
+    return aNew - bNew;
+  });
+
+  // Table rows
+  let tbody = '';
+  for (const api of apis) {
+    const isMissing = api.currentStatus === "MISSING";
+    const isNew = api.prevStatus === null && api.currentStatus !== "MISSING";
+    const rowClass = isMissing ? 'row-critical' : '';
+
+    // Status tag
+    let statusTag;
+    if (isMissing) {
+      statusTag = '<span class="drilldown-tag missing">🚨 CRITICAL BUG</span>';
+    } else if (isNew) {
+      statusTag = '<span class="drilldown-tag new">NEW</span>';
+    } else if (api.currentStatus === "PASSED") {
+      statusTag = '<span class="drilldown-tag pass">PASSED</span>';
+    } else if (api.currentStatus === "FAILED") {
+      statusTag = '<span class="drilldown-tag fail">FAILED</span>';
+    } else if (api.currentStatus === "NO_DATA") {
+      statusTag = '<span class="drilldown-tag nodata">NO DATA</span>';
+    } else {
+      statusTag = '<span class="drilldown-tag" style="background:var(--surface-2);color:var(--text-3);">—</span>';
+    }
+
+    // Previous day
+    let prevTag = '—';
+    if (api.prevStatus === "PASSED") prevTag = `<span class="drilldown-tag pass">PASSED</span> ${api.prevCount !== null ? `(${api.prevCount})` : ''}`;
+    else if (api.prevStatus === "FAILED") prevTag = `<span class="drilldown-tag fail">FAILED</span>`;
+    else if (api.prevStatus === "NO_DATA") prevTag = `<span class="drilldown-tag nodata">NO DATA</span>`;
+
+    // Current day
+    let currTag = '—';
+    if (isMissing) {
+      currTag = '<span class="drilldown-tag missing">ABSENT</span>';
+    } else if (api.currentStatus === "PASSED") {
+      currTag = `<span class="drilldown-tag pass">PASSED</span> ${api.currentCount !== null ? `(${api.currentCount})` : ''}`;
+    } else if (api.currentStatus === "FAILED") {
+      const typeBadge = api.currentFailureType === "AUTOMATION_GLITCH"
+        ? `<span class="failure-type glitch" style="margin-left:4px;">⚡ Glitch</span>`
+        : (api.currentFailureType === "REAL_FAILURE" ? `<span class="failure-type real" style="margin-left:4px;">Real</span>` : "");
+      const reason = api.currentFailureReason
+        ? `<div style="font-size:10px;color:var(--fail-text);margin-top:4px;max-width:220px;">${escapeHtml(api.currentFailureReason)}</div>`
+        : "";
+      const location = api.currentNavigationPath
+        ? `<div style="font-size:10px;color:var(--text-2);margin-top:4px;max-width:220px;">${escapeHtml(api.currentNavigationPath)}</div>`
+        : "";
+      currTag = `<span class="drilldown-tag fail">FAILED</span>${typeBadge}${location}${reason}`;
+    } else if (api.currentStatus === "NO_DATA") {
+      currTag = `<span class="drilldown-tag nodata">NO DATA</span>`;
+    }
+
+    // History dots (one per report date)
+    let historyDots = '';
+    for (const dl of dateLabels) {
+      const match = api.dates.find(d => d.ts === dl.ts);
+      if (match) {
+        const color = match.status === "PASSED" ? "present" : "absent";
+        const border = dl.isCurrent ? 'border:2px solid var(--text);' : '';
+        historyDots += `<span class="drilldown-history-dot ${color}" style="${border}" title="${dl.label}: ${match.status}${match.count != null ? ' (' + match.count + ')' : ''}"></span>`;
+      } else {
+        historyDots += `<span class="drilldown-history-dot norun" title="${dl.label}: not captured"></span>`;
+      }
+    }
+
+    tbody += `<tr class="${rowClass}">
+      <td>${statusTag}</td>
+      <td style="font-family:monospace;font-size:11px;word-break:break-all;">${escapeHtml(api.endpoint)}</td>
+      <td><span style="font-size:10px;padding:2px 6px;border-radius:3px;background:var(--surface-2);color:var(--text-2);">${api.method}</span></td>
+      <td style="font-family:monospace;font-size:11px;color:var(--accent);">${api.apiKey ? escapeHtml(String(api.apiKey)) : '—'}</td>
+      <td style="color:var(--text-2);font-size:11px;">${escapeHtml(api.tab)}</td>
+      <td>${prevTag}</td>
+      <td>${currTag}</td>
+      <td style="white-space:nowrap;">${historyDots}</td>
+    </tr>`;
+  }
+
+  tbodyEl.innerHTML = tbody;
+  overlay.classList.remove("hidden");
+}
+
+function closeDrilldown(event) {
+  if (event && event.target !== event.currentTarget) return;
+  document.getElementById("drilldown-overlay").classList.add("hidden");
+}
+
+// Close on Escape key
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    const overlay = document.getElementById("drilldown-overlay");
+    if (overlay && !overlay.classList.contains("hidden")) {
+      overlay.classList.add("hidden");
+    }
+  }
+});
+
+function renderAll() {
+  const filtered = applyFilters(state.rows);
+  renderKpis(filtered);
+  renderModuleChart(filtered);
+  renderDonutChart(filtered);
+  renderTrendChart();
+  renderRegression();
+  renderCounts(filtered);
+
+  // Render all 3 tables (each filtered to its category)
+  renderTable("PASSED",  filtered.filter(r => r.category === "PASSED"));
+  renderTable("FAILED",  filtered.filter(r => r.category === "FAILED"));
+  renderTable("NO_DATA", filtered.filter(r => r.category === "NO_DATA"));
+
+  // Active-tab row count
+  const activeFiltered = filtered.filter(r => r.category === state.activeTab);
+  document.getElementById("row-count").textContent =
+    `${activeFiltered.length.toLocaleString()} of ${state.rows.filter(r => r.category === state.activeTab).length.toLocaleString()} rows`;
+
+  // Update sort indicators
+  document.querySelectorAll("table.data th").forEach(th => {
+    th.classList.remove("sort-asc", "sort-desc");
+    if (th.dataset.sort === state.sort.key) {
+      th.classList.add(state.sort.dir === "asc" ? "sort-asc" : "sort-desc");
+    }
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Event wiring
+// ─────────────────────────────────────────────────────────────────────────────
+function wireEvents() {
+  // File loaders
+  document.getElementById("pick-folder").addEventListener("click", loadFromFolder);
+  document.getElementById("pick-file").addEventListener("click",
+    () => document.getElementById("file-input").click());
+  document.getElementById("file-input").addEventListener("change", e => {
+    if (e.target.files.length) loadFromFileInput([...e.target.files]);
+  });
+  document.getElementById("reload-btn").addEventListener("click", refreshFromFolder);
+
+  // Drag & drop
+  const dropZone = document.getElementById("empty-state");
+  ["dragenter", "dragover"].forEach(evt => dropZone.addEventListener(evt, e => {
+    e.preventDefault(); dropZone.classList.add("drag-over");
+  }));
+  ["dragleave", "drop"].forEach(evt => dropZone.addEventListener(evt, e => {
+    e.preventDefault(); dropZone.classList.remove("drag-over");
+  }));
+  dropZone.addEventListener("drop", e => {
+    const files = [...e.dataTransfer.files];
+    if (files.length) loadFromFileInput(files);
+  });
+  dropZone.addEventListener("click", () => document.getElementById("file-input").click());
+
+  // Also allow drop anywhere on the body when dashboard is showing
+  document.body.addEventListener("dragover", e => {
+    if (!document.getElementById("dashboard").classList.contains("hidden")) e.preventDefault();
+  });
+  document.body.addEventListener("drop", e => {
+    if (document.getElementById("dashboard").classList.contains("hidden")) return;
+    e.preventDefault();
+    const files = [...e.dataTransfer.files];
+    if (files.length) loadFromFileInput(files);
+  });
+
+  // Report selector
+  document.getElementById("report-select").addEventListener("change", e => {
+    activateReport(parseInt(e.target.value, 10));
+  });
+
+  // Tabs
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      const cat = btn.dataset.tab;
+      document.querySelector(`.tab-panel[data-panel="${cat}"]`).classList.add("active");
+      state.activeTab = cat;
+      renderAll();
+    });
+  });
+
+  // Filters — global, applied to everything including regression
+  ["f-module", "f-dashboard", "f-tab", "f-status"].forEach(id => {
+    document.getElementById(id).addEventListener("change", () => {
+      const k = id.substring(2);
+      state.filters[k] = document.getElementById(id).value;
+      // Sync to regression filters
+      if (k === "module") { regFilters.module = state.filters.module; const rs = document.getElementById("reg-f-module"); if (rs) rs.value = state.filters.module; }
+      if (k === "dashboard") { regFilters.dashboard = state.filters.dashboard; const rs = document.getElementById("reg-f-dashboard"); if (rs) rs.value = state.filters.dashboard; }
+      renderAll();
+    });
+  });
+  document.getElementById("f-search").addEventListener("input", e => {
+    state.filters.search = e.target.value;
+    renderAll();
+  });
+  document.getElementById("reset-filters").addEventListener("click", () => {
+    state.filters = { module: "", dashboard: "", tab: "", status: "", search: "" };
+    document.querySelectorAll("#f-module, #f-dashboard, #f-tab, #f-status").forEach(s => s.value = "");
+    document.getElementById("f-search").value = "";
+    // Also reset regression filters
+    regFilters.module = ""; regFilters.dashboard = ""; regFilters.dateIdx = "";
+    const rm = document.getElementById("reg-f-module"); if (rm) rm.value = "";
+    const rd = document.getElementById("reg-f-dashboard"); if (rd) rd.value = "";
+    const rdt = document.getElementById("reg-f-date"); if (rdt) rdt.value = "";
+    renderAll();
+  });
+
+  // Export CSV
+  document.getElementById("export-csv").addEventListener("click", exportCsv);
+
+  // Regression filters
+  ["reg-f-module", "reg-f-dashboard"].forEach(id => {
+    document.getElementById(id).addEventListener("change", () => {
+      const key = id === "reg-f-module" ? "module" : "dashboard";
+      regFilters[key] = document.getElementById(id).value;
+      renderRegression();
+    });
+  });
+  document.getElementById("reg-f-date").addEventListener("change", () => {
+    regFilters.dateIdx = document.getElementById("reg-f-date").value;
+    renderRegression();
+  });
+  const regResetBtn = document.getElementById("reg-reset-filters");
+  if (regResetBtn) {
+    regResetBtn.addEventListener("click", () => {
+      regFilters.module = "";
+      regFilters.dashboard = "";
+      regFilters.dateIdx = "";
+      document.getElementById("reg-f-module").value = "";
+      document.getElementById("reg-f-dashboard").value = "";
+      document.getElementById("reg-f-date").value = "";
+      renderRegression();
+    });
+  }
+
+  // Sort headers
+  document.querySelectorAll("table.data th[data-sort]").forEach(th => {
+    th.addEventListener("click", () => {
+      const key = th.dataset.sort;
+      if (state.sort.key === key) {
+        state.sort.dir = state.sort.dir === "asc" ? "desc" : "asc";
+      } else {
+        state.sort.key = key;
+        state.sort.dir = "asc";
+      }
+      renderAll();
+    });
+  });
+
+  // Expand row + screenshot download (event delegation)
+  document.querySelectorAll(".tab-panel").forEach(panel => {
+    panel.addEventListener("click", e => {
+      const dlBtn = e.target.closest(".shot-download-btn");
+      if (dlBtn) {
+        const shotId = dlBtn.dataset.shotId || "";
+        const b64 = (shotId && window.SCRAII_SCREENSHOTS && window.SCRAII_SCREENSHOTS[shotId]) || "";
+        downloadScreenshotPng(b64, dlBtn.dataset.fname || "failure_screenshot.png");
+        return;
+      }
+
+      const btn = e.target.closest(".expand-btn");
+      if (!btn) return;
+      const tr = btn.closest("tr");
+      const nextTr = tr.nextElementSibling;
+      if (nextTr && nextTr.classList.contains("expand-row")) {
+        nextTr.remove();
+        btn.textContent = "▼ Show";
+      } else {
+        const idx = parseInt(btn.dataset.idx, 10);
+        const cat = btn.dataset.cat;
+        const tbody = document.getElementById(`tbody-${cat}`);
+        const row = tbody.__sortedRows[idx];
+        const newTr = document.createElement("tr");
+        newTr.className = "expand-row";
+        const colCount = tr.children.length;
+        let expanded = "";
+        if (cat === "FAILED") {
+          const parts = [];
+          if (row.navigationPath) parts.push(`Location: ${row.navigationPath}`);
+          if (row.failureType) parts.push(`Failure type: ${row.failureType}`);
+          if (row.reproSteps) parts.push(`Steps to reproduce:\n${row.reproSteps}`);
+          if (row.failureReason) parts.push(`Failure reason: ${row.failureReason}`);
+          if (row.errorMessage) parts.push(`Error detail: ${row.errorMessage}`);
+          if (row.apiKey) parts.push(`ApiKey sent: ${row.apiKey}`);
+          if (row.requestBody) parts.push(`Request body:\n${row.requestBody}`);
+          if (row.preview) parts.push(`Response body:\n${row.preview}`);
+          expanded = parts.join("\n\n");
+          const shot = renderExpandedScreenshot(row);
+          newTr.innerHTML = `<td colspan="${colCount}">${shot}<pre>${escapeHtml(expanded)}</pre></td>`;
+        } else {
+          expanded = row.preview || "";
+          newTr.innerHTML = `<td colspan="${colCount}"><pre>${escapeHtml(expanded)}</pre></td>`;
+        }
+        tr.after(newTr);
+        btn.textContent = "▲ Hide";
+      }
+    });
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CSV export
+// ─────────────────────────────────────────────────────────────────────────────
+function exportCsv() {
+  const filtered = applyFilters(state.rows);
+  const headers = ["Category", "Module", "Dashboard", "Tab", "Location", "Endpoint", "Method", "Status", "ApiKey", "Count", "FailureType", "FailureReason", "ErrorDetail", "RequestBody", "ReproSteps", "Preview"];
+  const escape = v => {
+    if (v === null || v === undefined || v === "") return "";
+    const s = String(v).replace(/"/g, '""');
+    return /[",\n]/.test(s) ? `"${s}"` : s;
+  };
+  const lines = [headers.join(",")];
+  for (const r of filtered) {
+    lines.push([
+      r.category, r.module, r.dashboard, r.tab, r.navigationPath, r.endpoint,
+      r.method, r.status, r.apiKey, r.count, r.failureType, r.failureReason, r.errorMessage, r.requestBody, r.reproSteps, r.preview
+    ].map(escape).join(","));
+  }
+  const csv = lines.join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `scraii_stage_health_filtered_${Date.now()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Auto-load from companion file (window.SCRAII_ALL_REPORTS)
+//
+// excelReporter.ts writes scraii_latest.js after each test run containing
+// ALL reports from the reports/ folder as base64:
+//   window.SCRAII_ALL_REPORTS = [{ name, data }, { name, data }, ...];
+// Index 0 is always the newest. The dashboard loads all of them so the
+// historical dropdown and trend chart work without any folder-linking.
+// ─────────────────────────────────────────────────────────────────────────────
+function checkAutoLoad() {
+  const allReports = window.SCRAII_ALL_REPORTS;
+  if (!Array.isArray(allReports) || allReports.length === 0) return;
+
+  console.log(`[dashboard] Auto-loading ${allReports.length} report(s) from scraii_latest.js…`);
+  const loaded = [];
+  for (const r of allReports) {
+    if (!r || typeof r.data !== "string") continue;
+    try {
+      const binary = atob(r.data);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const wb = XLSX.read(bytes, { type: "array" });
+      const rows = parseWorkbook(wb);
+      loaded.push({
+        name: r.name || "Report",
+        timestamp: parseTimestamp(r.name || ""),
+        rows,
+      });
+    } catch (err) {
+      console.warn("[dashboard] Could not parse report:", r.name, err);
+    }
+  }
+
+  if (!loaded.length) return;
+
+  // Already newest-first (excelReporter sorts descending by filename/timestamp)
+  state.reports = loaded;
+  state.activeReportIdx = 0;
+  activateReport(0);
+  console.log(`[dashboard] Auto-load complete — ${loaded.length} report(s) loaded`);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Boot
+// ─────────────────────────────────────────────────────────────────────────────
+wireEvents();
+checkAutoLoad();  // ← runs after wireEvents so all DOM handlers are ready
+</script>
+
+</body>
+</html>

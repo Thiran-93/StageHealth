@@ -1,0 +1,52 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Open SCRAII Dashboard",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "dashboard"],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Test: Payment Calculator",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "test:payment"],
+      "problemMatcher": [],
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Test: Inventory",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "test:inventory"],
+      "problemMatcher": [],
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Test: All Modules",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "test:all"],
+      "problemMatcher": [],
+      "group": "test",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    }
+  ]
+}
