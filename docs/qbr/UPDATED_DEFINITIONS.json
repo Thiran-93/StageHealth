@@ -1,0 +1,146 @@
+[
+  {
+    "METRIC": "Enrollments",
+    "DEFINITION": "# Patients with valid COM_SP_REF_START_DATE from an SP.",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Distinct count of patient ids within the SP and Time bucketing based on COM_SP_REF_START_DATE"
+  },
+  {
+    "METRIC": "SP Conversion (30D / 90D)",
+    "DEFINITION": "[# of patients getting a shipped Rx at the SP within X days of the referral received date] / [# of patients with referral start date at the SP within X days at that SP] where X = 30/60/90",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Utilizes referral receipt date as the start date. Transferred out without first fill date is removed from calculation based on \u201ctransfers\u201d status codes received from SPs. Calculate using calendar days. Includes any pending patients that were referred to the SP"
+  },
+  {
+    "METRIC": "Median Time To Fill",
+    "DEFINITION": "Median number of calendar days from a patient\u2019s referral start date to their first fill date.",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Median number of calendar days between the patient referral start date and the patient first fill date within the SP - COM_SP_TIME_TO_FILL. Time bucketing on COM_SP_REF_START_DATE"
+  },
+  {
+    "METRIC": "Dispensed Units",
+    "DEFINITION": "Total number of units dispensed within an SP.",
+    "Data Source": "Data Unveil Dispense file",
+    "Business Rules": "Sum of units dispensed within the SP and time bucketing based on the dispensed month"
+  },
+  {
+    "METRIC": "% of Dispenses",
+    "DEFINITION": "Total number of dispense transactions within the SP over the total number of dispense transactions in the total Contracted SP Network.",
+    "Data Source": "Data Unveil Dispense file",
+    "Business Rules": "Total count of dispense transactions within the selected SP over the total count of dispense transactions for the total Contracted SP Network. Time bucketing based on the dispensed month"
+  },
+  {
+    "METRIC": "Dispenses",
+    "DEFINITION": "Total number of dispense transactions within the selected SP.",
+    "Data Source": "Data Unveil Dispense file",
+    "Business Rules": "Total count of dispense transactions within the selected SP . Time bucketing based on the dispensed month"
+  },
+  {
+    "METRIC": "New Patients vs Existing Patients Dispensed",
+    "DEFINITION": "Total number of distinct patients who received their first dispense from an SP within the given month vs existing patients dispensed within the given month. Time bucketing based on Dispense Month.",
+    "Data Source": "Data Unveil Dispense file",
+    "Business Rules": "Distinct count of patients dispensed each month, flag for new patients who received their first dispense in the given month vs existing patients receiving refills in the given month within the SP. Time bucketing based on the Dispense Month"
+  },
+  {
+    "METRIC": "Median Turnaround Time (TAT)",
+    "DEFINITION": "Median time between referral received date and shipped date",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Calculate using calendar days and a 90-day lookback period. Utilizes referral receipt date."
+  },
+  {
+    "METRIC": "Active Patients",
+    "DEFINITION": "#Patients with their last Status as \u201cActive\u201d and received shipment.",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Distinct count of PATIENT_IDs with COM_SP_LAST_STAT_REAS as \"Active\". Time bucketing based on COM_SP_REF_START_DATE"
+  },
+  {
+    "METRIC": "Pending Patients",
+    "DEFINITION": "#Patients who have never received a shipment and their Status is \u201cPending\u201d.",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Distinct count of PATIENT_ID with COM_SP_LAST_STAT_REAS as \"Pending\". Time bucketing on COM_SP_REF_START_DATE"
+  },
+  {
+    "METRIC": "Cancelled Patients",
+    "DEFINITION": "#Patients who have never received a shipment and their latest Status is \u201cCancelled\u201d.",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Distinct count of PATIENT_IDs with COM_SP_LAST_STAT_REAS as \"Cancelled\". Time bucketing based on COM_SP_REF_START_DATE"
+  },
+  {
+    "METRIC": "Cycling Patients",
+    "DEFINITION": "#Patients who have received a shipment and their Status is \u201cPending\u201d.",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Distinct count of PATIENT_IDs with COM_SP_LAST_STAT_REAS as \"Pending\" COM_SP_FIRST_FILL_DATE IS NOT NULL. Time bucketing on COM_SP_REF_START_DATE."
+  },
+  {
+    "METRIC": "Discontinued Patients",
+    "DEFINITION": "#Patients with their last latest as \u201cDiscontinued\u201d.",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Distinct count of PATIENT_IDs with COM_SP_LAST_STAT_REAS as \"Discontinued\". Time bucketing on COM_SP_REF_START_DATE."
+  },
+  {
+    "METRIC": "Inactive Patients",
+    "DEFINITION": "#Patients with their latest Status as \u201cInactive\u201d.",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Distinct count of PATIENT_IDs with COM_SP_LAST_STAT_REAS as \"Inactive\". Time bucketing on COM_SP_REF_START_DATE."
+  },
+  {
+    "METRIC": "Dormant Patients",
+    "DEFINITION": "#Patients with their latest Status as \u201cDormant\u201d.",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Distinct count of PATIENT_IDs with COM_SP_LAST_STAT_REAS as \"Dormant\". Time bucketing on COM_SP_REF_START_DATE."
+  },
+  {
+    "METRIC": "Cancelled - Transition Patients",
+    "DEFINITION": "#Patients with Status as \u201cCancelled-Transition\u201d.",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Distinct count of PATIENT_IDs with COM_SP_LAST_STAT_REAS as \"Cancelled - Transition\". Time bucketing on COM_SP_REF_START_DATE"
+  },
+  {
+    "METRIC": "Patients Transferred out to SP",
+    "DEFINITION": "#Patients transferred to an in-network SP.",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Distinct count of PATIENT_IDs with current status as CS07, CS10, DS07 & DS10 2) Flag them as Transferred Out\" under status_flag.  TRNSFR_SP_NAME IS NOT NULL, or not equal to \"UNKNOWN\", \"Y\", \"N\", \"OTHERS\". Time bucketing on COM_SP_REF_START_DATE"
+  },
+  {
+    "METRIC": "Median Time to Transfer",
+    "DEFINITION": "Median number of days between a patient referral start date and transferred out status date.",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Median number of days based on the calculated number of calendar days between the patient referral start date at the SP and the date that the patient was transfered out to another SP"
+  },
+  {
+    "METRIC": "Patients Count",
+    "DEFINITION": "Count of distinct Patients with valid COM_SP_REF_START_DATE within the given SP.",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Count of distinct Patients with valid COM_SP_REF_START_DATE within the given SP. Time bucketing based on COM_SP_REF_START_DATE."
+  },
+  {
+    "METRIC": "AVG PDC",
+    "DEFINITION": "In defined time period (e.g., Q1): Number of Days Covered / Number of Days in Period. Where Number of Days Covered = count of unique days with medication on hand during period being measured (rolling 12 months). Where Number of Days in Period = fixed time period being measured (rolling 12 months).",
+    "Data Source": "Data Unveil Dispense File/Status File/SP View File",
+    "Business Rules": "Patient-Level PDC Calculation: Eligibility Criteria for Active Patients: a) must have at least 2 fills* AND b) a patient remains active until 60 days after the last fill\u2019s exhaust date. After this period, they are considered inactive. PDC Formula: Number of Days Covered / Number of Days in Period for patients that filled or were due to fill (exhaust + 60 days) in the quarter. Include paid fills only. If multiple shipments occur on the same day, sum the days supplied. Program-Level Aggregation: After calculating PDC for each active patient, compute the average PDC across all active patients at the point of reporting (usually quarterly) for the past rolling 12 months."
+  },
+  {
+    "METRIC": "AVG Refill Rate",
+    "DEFINITION": "Within the selected SP, the number of on-time refills (within 30 days of previous exhaust date) / # of refills (occurred or due for a refill).",
+    "Data Source": "Data Unveil Dispense File/Status File/SP View File",
+    "Business Rules": "For each shipment following the first, evaluate based on the Exhaust Date (shipment date plus days of supply for that shipment). On-time Refill (within 30 days of previous Exhaust Date) Late Refill (beyond 30 days of previous Exhaust Date). No Additional Shipments After First Fill; If a patient has no shipments following the first fill, and a refill was anticipated based on the Exhaust Date."
+  },
+  {
+    "METRIC": "Persistency Rate",
+    "DEFINITION": "[total patients filling 12 months from the initial to the last dispense with a 60-day lookback following the last dispense date] / [total patients with dispenses at 12 Months of therapy].",
+    "Data Source": "Data Unveil Dispense File/Status File/SP View File",
+    "Business Rules": "Persistent each month if next refill is within 60-day grace period, else only until days of supply ends. Anchors each month after first dispense date starting with Month 0. Used exact on-therapy dates and exhaust dates and creates dynamic filler months (Month 0, Month 1, etc.) for each patient. Referrals with status codes for \u2018transferred out\u2019 are removed from calculation so calculation is for patients at current SP only."
+  },
+  {
+    "METRIC": "Competitive Market Share",
+    "DEFINITION": "Total distinct count of patients for the selected SP and given product / total count of patients for all patients and selected SP.",
+    "Data Source": "Data Unveil Dispense File/Status File/SP View File",
+    "Business Rules": "Total distinct count of patients for the selected SP and individual product / total count of patients for all patients and selected SP"
+  },
+  {
+    "METRIC": "% of Enrollments",
+    "DEFINITION": "Total distinct count of patients for the selected SP / total distinct count of patients for all SPs.",
+    "Data Source": "Data Unveil SP View File",
+    "Business Rules": "Total distinct count of patients for the selected SP / total distinct count of patients for all SPs"
+  }
+]
